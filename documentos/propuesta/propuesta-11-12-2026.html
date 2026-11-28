@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Propuesta Zuitch — Reels (fase 1) y Payphone (fase 2) | 12 nov 2026</title>
-  <meta name="description" content="Propuesta Zuitch: fase 1 reels (música worker, copyright, home tipo reels, likes en perfil, PHP/Node) USD 500; fase 2 Payphone. Sin programa Partners.">
+  <meta name="description" content="Propuesta Zuitch: fase 1 reels USD 500; entre fases correcciones PHP/Node; fase 2 Payphone. Sin programa Partners.">
   <link rel="shortcut icon" type="image/png" href="/themes/wowonder/img/icon.png">
   <style>
     :root {
@@ -429,8 +429,9 @@
       <h1>Reels (fase 1) y Payphone (fase 2)</h1>
       <p class="subtitle">
         Documento único. <strong>Fase 1</strong>: todo lo de reels — música vía <strong>servidor worker</strong>, copyright con muteo,
-        home de inicio tipo reels, contador de likes totales en el perfil, PHP/Node y demo de UX.
-        <strong>Fase 2</strong>: todo lo de Payphone (después de la fase 1).
+        home de inicio tipo reels, contador de likes totales en el perfil, subida de PHP/Node y demo de UX.
+        <strong>Entre fase 1 y fase 2</strong>: correcciones importantes de PHP y Node.
+        <strong>Fase 2</strong>: todo lo de Payphone.
         Precios fijos en fase 1; hace falta un VPS adicional con otra IP (sin monto en esta cotización).
       </p>
       <dl class="meta-grid">
@@ -462,13 +463,14 @@
         <li><a href="#musica">4. Música vía worker YouTube</a></li>
         <li><a href="#copyright">5. Copyright: escaneo, muteo y reclamos</a></li>
         <li><a href="#reels">6. Módulo Reels (entregables fase 1)</a></li>
-        <li><a href="#servidor">7. PHP y Node.js</a></li>
+        <li><a href="#servidor">7. PHP y Node.js (versión + correcciones)</a></li>
         <li><a href="#precios">8. Precio fase 1</a></li>
         <li><a href="#plazo">9. Plazo fase 1</a></li>
-        <li><a href="#fase2">10. Fase 2 — Payphone</a></li>
-        <li><a href="#worker">11. Servidor worker YouTube (VPS extra)</a></li>
-        <li><a href="#fuera">12. Fuera de alcance</a></li>
-        <li><a href="#aceptacion">13. Aceptación</a></li>
+        <li><a href="#puente">10. Entre fase 1 y 2 — correcciones PHP/Node</a></li>
+        <li><a href="#fase2">11. Fase 2 — Payphone</a></li>
+        <li><a href="#worker">12. Servidor worker YouTube (VPS extra)</a></li>
+        <li><a href="#fuera">13. Fuera de alcance</a></li>
+        <li><a href="#aceptacion">14. Aceptación</a></li>
       </ol>
     </section>
 
@@ -479,12 +481,12 @@
         home de inicio tipo reels, contador de likes totales en el perfil de cada usuario, y subir PHP y Node.js.
         El editor y el feed de reels ya entregados no se vuelven a cobrar.
         La música de reels se resuelve con <strong>un solo esquema</strong>: worker aparte (API + descarga) → audio en Zuitch.
-        <strong>Payphone queda en la fase 2</strong> (después de cerrar reels).
+        Orden de trabajo: <strong>fase 1 (reels)</strong> → <strong>correcciones importantes de PHP/Node</strong> → <strong>fase 2 (Payphone)</strong>.
       </p>
       <div class="pill-row">
         <span class="pill">Fase 1 · reels + likes + home</span>
         <span class="pill">Música worker + copyright</span>
-        <span class="pill">PHP + Node</span>
+        <span class="pill warn">Luego · correcciones PHP/Node</span>
         <span class="pill ok">Precios al final (§8)</span>
         <span class="pill warn">Fase 2 · Payphone</span>
       </div>
@@ -560,7 +562,7 @@
           </tr>
           <tr class="sub">
             <td>Descarga de audio YouTube</td>
-            <td><strong>Sí, vía worker</strong> (§4 y §11): el audio llega limpio a Zuitch y se mezcla en el reel</td>
+            <td><strong>Sí, vía worker</strong> (§4 y §12): el audio llega limpio a Zuitch y se mezcla en el reel</td>
           </tr>
           <tr class="sub">
             <td>Cuando haga falta proteger derechos</td>
@@ -609,7 +611,7 @@
         <div class="flow-step risk">
           <strong>Riesgo operativo</strong>
           <span>Cada cierto tiempo YouTube puede inhabilitar el acceso (API / IP / anti-bot) en ese servidor.
-          Hay que conseguir un VPS o IP nueva (o rotar al de respaldo) y volver a apuntar el worker. Ver §11.</span>
+          Hay que conseguir un VPS o IP nueva (o rotar al de respaldo) y volver a apuntar el worker. Ver §12.</span>
         </div>
       </div>
       <p class="flow-legend">Verde = Zuitch · Azul = worker · Amarillo = riesgo de bloqueo periódico.</p>
@@ -629,7 +631,7 @@
             <td>Música reels vía worker</td>
             <td>UI de búsqueda en el editor, API Zuitch↔worker, descarga, cache, mezcla FFmpeg, reutilizar pistas ya bajadas.</td>
             <td class="num">Incluido en Fase 1<br>(precio en §8)</td>
-            <td>VPS adicional con otra IP (§11)</td>
+            <td>VPS adicional con otra IP (§12)</td>
           </tr>
           <tr class="sub">
             <td>Subir audio propio</td>
@@ -681,7 +683,7 @@
         <p>
           El audio llega desde el worker a Zuitch; el usuario lo elige y publica (como en el demo).
           Si hay un reclamo válido o el escaneo marca la pista, el reel puede quedar visible con audio en silencio.
-          El portal no evita bloqueos de API/IP en el worker (§4 / §11).
+          El portal no evita bloqueos de API/IP en el worker (§4 / §12).
         </p>
       </div>
       <table class="deliver">
@@ -769,20 +771,25 @@
         <h3>Riesgo del worker</h3>
         <p>
           YouTube puede inhabilitar de tanto en tanto el acceso (API o IP) en el servidor worker.
-          Mitigación operativa: otro VPS/IP y rotación (§11). Eso es operación de infra, no un bug del editor.
+          Mitigación operativa: otro VPS/IP y rotación (§12). Eso es operación de infra, no un bug del editor.
         </p>
       </div>
     </section>
 
     <section class="block" id="servidor">
-      <h2>7. Fase 1 — PHP y Node.js</h2>
+      <h2>7. PHP y Node.js — versión (fase 1) y correcciones (entre fases)</h2>
       <ul class="clean">
         <li><strong>PHP 7.4.33 → 8.3.36.</strong> Ya instalado en el servidor. Se dejan los módulos que el sitio usa.</li>
         <li><strong>Node.js 16.20.2 → 22 LTS.</strong> Runtime del chat y prueba de arranque.</li>
       </ul>
-      <div class="callout warn">
-        <h3>Qué cubre este paquete</h3>
-        <p>Solo el cambio de versión (precio fijo en §8). Si un archivo deja de ejecutarse por incompatibilidad, se informa y se cotiza aparte. No incluye reescribir la plataforma.</p>
+      <div class="callout">
+        <h3>Cómo se reparte</h3>
+        <p>
+          En la <strong>fase 1</strong> se hace el <strong>cambio de versión</strong> (precio fijo en §8) para que el sitio corra en PHP 8.3 y Node 22.
+          <strong>Entre la fase 1 y la fase 2</strong> se implementan las <strong>correcciones importantes</strong> de PHP y Node
+          (incompatibilidades o fallos relevantes que aparezcan tras el salto de versión). Ver §10.
+          No incluye reescribir toda la plataforma ni refactors cosméticos.
+        </p>
       </div>
     </section>
 
@@ -792,7 +799,8 @@
         Precio <strong>fijo</strong> de la fase 1 (todo reels) + IVA 15%.
         Forma de pago: <strong>USD 250 de anticipo</strong> y <strong>USD 250 contra entrega</strong>.
         Payphone no entra aquí: va en la fase 2.
-        VPS adicional del worker: ver §11 (sin monto en esta cotización).
+        Las correcciones importantes de PHP/Node van <strong>entre fase 1 y fase 2</strong> (§10), no en este desglose de reels.
+        VPS adicional del worker: ver §12 (sin monto en esta cotización).
         Letras y filtros no entran; se cotizan en otra propuesta si se piden.
       </p>
       <table class="deliver">
@@ -844,19 +852,19 @@
         </div>
         <p class="note">
           Forma de pago: <strong>USD 250 de anticipo</strong> (+ IVA) y <strong>USD 250 contra entrega</strong> (+ IVA).
-          Hace falta un VPS adicional con otra IP para el worker (§11); ese hosting lo contrata Zuitch.
-          La fase 2 (Payphone) no entra en este monto.
+          Hace falta un VPS adicional con otra IP para el worker (§12); ese hosting lo contrata Zuitch.
+          La fase 2 (Payphone) y el puente de correcciones PHP/Node no entran como línea extra en este monto de reels.
         </p>
       </div>
     </section>
 
     <section class="block" id="plazo">
       <h2>9. Plazo de la fase 1</h2>
-      <p class="lead">Cuatro semanas desde el anticipo. Solo reels (sin Payphone). En paralelo: alta del VPS worker (§11).</p>
+      <p class="lead">Cuatro semanas desde el anticipo. Solo reels (sin Payphone ni el bloque de correcciones). En paralelo: alta del VPS worker (§12).</p>
       <ul class="timeline">
         <li>
           <strong>Semana 1</strong>
-          <span>PHP/Node, levantar worker (API + descarga), cuenta de reconocimiento. Arranque del home tipo reels.</span>
+          <span>Cambio de versión PHP/Node, levantar worker (API + descarga), cuenta de reconocimiento. Arranque del home tipo reels.</span>
         </li>
         <li>
           <strong>Semana 2</strong>
@@ -871,14 +879,39 @@
           <span>Pruebas, ajustes y entrega de la fase 1. USD 250 contra entrega (+ IVA).</span>
         </li>
       </ul>
+      <p class="lead" style="margin-top:1rem">
+        Después de entregar la fase 1: <strong>correcciones importantes de PHP/Node</strong> (§10), y luego la <strong>fase 2 Payphone</strong> (§11).
+      </p>
+    </section>
+
+    <section class="block" id="puente">
+      <h2>10. Entre fase 1 y fase 2 — Correcciones importantes PHP / Node</h2>
+      <p class="lead">
+        Cuando la fase 1 de reels esté entregada y <strong>antes de empezar Payphone</strong>, se implementan las
+        <strong>correcciones importantes</strong> derivadas del salto a PHP 8.3 y Node 22:
+        fallos o incompatibilidades relevantes que impidan usar bien el sitio (errores en pantallas clave, APIs rotas, chat, etc.).
+      </p>
+      <ul class="clean">
+        <li>Prioridad a lo que rompa flujos reales de usuarios o admin.</li>
+        <li>No es un rewrite completo ni limpieza estética del código legado.</li>
+        <li>Queda como puente fijo del plan: <strong>reels → correcciones PHP/Node → Payphone</strong>.</li>
+      </ul>
+      <div class="callout">
+        <h3>Por qué en este momento</h3>
+        <p>
+          Así la fase 1 se concentra en reels, el sitio se estabiliza con las correcciones importantes,
+          y la fase 2 de Payphone arranca sobre una base ya corregida.
+        </p>
+      </div>
     </section>
 
     <section class="block" id="fase2">
-      <h2>10. Fase 2 — Payphone (después de reels)</h2>
+      <h2>11. Fase 2 — Payphone (después de reels y correcciones)</h2>
       <div class="callout warn">
         <h3>No se empieza con la fase 1</h3>
         <p>
-          Arranca cuando la fase 1 de reels esté entregada y Zuitch decida activar Payphone.
+          Arranca cuando la fase 1 de reels esté entregada, se hayan aplicado las
+          <strong>correcciones importantes de PHP/Node</strong> (§10) y Zuitch decida activar Payphone.
           <strong>No incluye el programa Partners de Payphone</strong> (ya no está activo).
           El precio de esta fase se confirma al iniciarla (aparte de los USD 500 de la fase 1).
         </p>
@@ -913,7 +946,7 @@
     </section>
 
     <section class="block" id="worker">
-      <h2>11. Servidor worker YouTube</h2>
+      <h2>12. Servidor worker YouTube</h2>
       <p class="lead">
         Para que la búsqueda y la descarga de audio <strong>no salgan por la IP de zuitch.com</strong>,
         se necesita un <strong>servidor VPS adicional con otra IP</strong> (worker).
@@ -946,37 +979,38 @@
     </section>
 
     <section class="block" id="fuera">
-      <h2>12. Fuera de alcance</h2>
+      <h2>13. Fuera de alcance</h2>
       <div class="out">
         <ul>
           <li>Licencias de canciones y cuenta del servicio de reconocimiento de audio.</li>
-          <li>Contratación y pago del VPS worker / IP de respaldo (§11): lo hace Zuitch con el proveedor de hosting; no lleva precio en esta propuesta.</li>
+          <li>Contratación y pago del VPS worker / IP de respaldo (§12): lo hace Zuitch con el proveedor de hosting; no lleva precio en esta propuesta.</li>
           <li>Reposición de servidor cuando YouTube inhabilite API/IP (operación Zuitch).</li>
           <li>Letras y filtros de color en reels (otra propuesta, si se piden).</li>
           <li>Catálogo Epidemic / stock licenciado o YouTube solo-embed como sustituto de la pista del reel (esta fase usa worker + descarga).</li>
           <li>Extraer o mezclar audio de Spotify, Apple Music u otros streaming.</li>
           <li>App Android: ni reels ni Payphone.</li>
-          <li>Payphone en fase 1 (va en fase 2).</li>
+          <li>Payphone en fase 1 (va en fase 2, después del puente de correcciones).</li>
           <li>Programa Partners de Payphone (ya no activo): no se integra ni se cotiza.</li>
           <li>Trámite ante Payphone o garantizar aprobación de tokenización/split.</li>
           <li>Duetos, stitch, cámara lenta, pantalla verde, letra generada sola, filtros de rostro.</li>
           <li>Rehacer el editor, el feed o el checkout ya existentes (salvo el home tipo reels y el contador de likes acordados).</li>
-          <li>Reescribir código que falle solo por el cambio de PHP o Node.</li>
+          <li>Reescribir toda la plataforma o refactors cosméticos de PHP/Node (sí entran las correcciones importantes del §10).</li>
         </ul>
       </div>
     </section>
 
     <section class="block" id="aceptacion">
-      <h2>13. Aceptación</h2>
+      <h2>14. Aceptación</h2>
       <p class="lead">
         Al firmar se acuerda la <strong>fase 1 (reels)</strong> a precio fijo:
         <strong>USD 500 + IVA 15%</strong> (USD 575 con IVA), en cuatro semanas desde el anticipo.
         Forma de pago: <strong>USD 250 de anticipo</strong> (+ IVA) y <strong>USD 250 contra entrega</strong> (+ IVA).
-        Incluye: música worker YouTube, copyright escaneo+portal, home de inicio tipo reels, contador de likes totales en perfil, y PHP+Node.
+        Incluye: música worker YouTube, copyright escaneo+portal, home de inicio tipo reels, contador de likes totales en perfil, y cambio de versión PHP+Node.
         Letras y filtros no entran.
-        Se necesita un <strong>VPS adicional con otra IP</strong> para el worker (§11); lo contrata Zuitch, sin monto extra en esta cotización.
+        Se necesita un <strong>VPS adicional con otra IP</strong> para el worker (§12); lo contrata Zuitch, sin monto extra en esta cotización.
         Riesgo aceptado: YouTube puede inhabilitar API/IP periódicamente y habrá que renovar servidor.
-        <strong>Fase 2 (Payphone)</strong> — recarga, tokenización y split — se hace después de la fase 1; sin programa Partners; precio aparte al iniciar.
+        Orden acordado: tras la fase 1 se implementan las <strong>correcciones importantes de PHP/Node</strong> (§10), y después la
+        <strong>fase 2 (Payphone)</strong> — recarga, tokenización y split — sin programa Partners; precio de fase 2 aparte al iniciar.
       </p>
       <div class="sign">
         <div class="sign-box">

@@ -430,8 +430,14 @@
             <td><span class="badge badge-ok">Entregado</span> — <a href="https://zuitch.com" target="_blank" rel="noopener">zuitch.com</a></td>
           </tr>
           <tr>
-            <td>Login social con Facebook o Google.</td>
-            <td><span class="badge badge-ok">Entregado</span> <span style="color:var(--muted);font-size:0.88rem">(sujeto a políticas y revisión de Meta/Google en consolas de desarrollador.)</span></td>
+            <td>
+              Login social con Facebook o Google.
+              <br><span style="color:var(--muted);font-size:0.88rem">Facebook Login usa la <strong>misma app Meta que iOS</strong> (App ID <code>1634903691711053</code>); client token y scheme / AndroidManifest alineados; App Secret solo en servidor. Integración entregada en web y Android.</span>
+            </td>
+            <td>
+              <span class="badge badge-ok">Entregado</span>
+              <br><span style="color:var(--muted);font-size:0.88rem">El alcance <strong>público</strong> del Facebook Login depende de la <strong>aprobación de Meta</strong> del portafolio / app comercial de Zuitch. Hasta esa aprobación, el social login <strong>solo funciona con cuentas de desarrolladores</strong> (p. ej. Aldo o desarrollo), no con cuentas de usuarios finales. Ese trámite de Meta no bloqueó el cierre técnico del alcance Android.</span>
+            </td>
           </tr>
           <tr>
             <td>Desarrollo escalable Android e iOS, iniciando por app de mensajería con webview de la red.</td>
@@ -612,6 +618,62 @@
 
       <h3>V.4 Justificación de plazo (relación Plus — tiempo)</h3>
       <p class="lead">El contrato fija un plazo orientativo de <strong>seis meses</strong> para la <strong>red social en plena funcionalidad</strong> (cláusula segunda), cuyo cumplimiento respecto del <strong>núcleo web y contractual</strong> se funda en la <strong>sección I.1</strong> de esta acta. La incorporación de los <strong>Plus</strong> de esta sección —en particular el trabajo de <strong>publicación y mantenimiento en Play Store y App Store</strong>, que <strong>no estaba dentro del plazo ni del precio base</strong> como obligación homogénea a la entrega de la red—, la <strong>propuesta complementaria</strong> (decenas de horas documentadas), la elaboración de <strong>textos legales y avisos</strong> exigidos por tiendas y proveedores de identidad, la gestión de <strong>TestFlight y testers</strong>, las <strong>idas y vueltas con revisores</strong>, y los ciclos de <strong>retroalimentación y correcciones</strong> del contratante incrementan de manera razonable la carga de trabajo <strong>después</strong> del cierre funcional de la red, lo que las partes reconocen como <strong>causa relevante de extensión del calendario global del proyecto</strong>, sin invalidar el cumplimiento del horizonte de seis meses aplicable al objeto de la cláusula segunda. Lo anterior coexiste con dependencias externas (políticas de Meta/Google, APIs de terceros, etc.).</p>
+    </section>
+
+    <section class="block">
+      <h2>Va. Paquetes cerrados posteriores (19/09/2026 y 29/10/2026)</h2>
+      <p class="lead">Tras el núcleo contractual y los Plus de la sección V, las partes cerraron dos paquetes adicionales documentados en actas propias. Esta sección los incorpora a la presente acta para constancia unificada. No incluye la propuesta de reels / Payphone del 12/11/2026 ni los pendientes de iOS dejados fuera del cierre de octubre (Apple Login sin password extra, borrado sin password, gate de compras digitales, tracking apagado en iOS).</p>
+
+      <h3>Va.1 — Producto, seguridad y checkout (cierre 19/09/2026)</h3>
+      <p class="lead">Acta de paquete: <a class="ext" href="https://zuitch.com/documentos/acta_entrega.html" target="_blank" rel="noopener">documentos/acta_entrega.html</a>.</p>
+      <ul class="plus-list">
+        <li><strong>Herramienta de sugerencias / Pedidos UX (DaaS):</strong> botón / FAB solo admin, historial y gestión en Admin, capacitación remota.</li>
+        <li><strong>Botones de contacto en posts de Páginas:</strong> WhatsApp, email y CTAs editables al publicar; no aplica a perfiles ni grupos.</li>
+        <li><strong>reCAPTCHA v2</strong> en formularios públicos con verificación real en servidor.</li>
+        <li><strong>Headers de seguridad:</strong> HSTS, X-Frame-Options, nosniff, upgrade-insecure-requests.</li>
+        <li><strong>Filtro anti-bots</strong> (Cloudflare + DNS) y artefactos sensibles fuera del webroot / bloqueados.</li>
+        <li><strong>Versionado en GitHub</strong> (cuenta de Zuitch; ver sección Vb).</li>
+        <li><strong>Alerta de pago sin saldo</strong> con CTA a recargar billetera (<a class="ext" href="https://zuitch.com/wallet" target="_blank" rel="noopener">/wallet</a>).</li>
+        <li><strong>Cotización DHL en carrito:</strong> mensajes de error claros y bloqueo si falla la cotización.</li>
+        <li><strong>Documentación para desarrolladores</strong> en <a class="ext" href="https://zuitch.com/admin-cp/dev-docs" target="_blank" rel="noopener">admin-cp/dev-docs</a> (solo superadmin).</li>
+      </ul>
+
+      <h3>Va.2 — Android + Zuitch AI (cierre 29/10/2026)</h3>
+      <p class="lead">Acta de paquete: <a class="ext" href="https://zuitch.com/documentos/acta/acta-10-15-2026.html" target="_blank" rel="noopener">documentos/acta/acta-10-15-2026.html</a>. Paquete cerrado; saldo de Zuitch AI <strong>USD 150</strong> exigible al cierre (50 % restante). Los USD 10 de recarga OpenAI y las rondas posteriores a USD 18/h no forman parte de los USD 390 del paquete.</p>
+      <ul class="plus-list">
+        <li><strong>Android:</strong> cerrar imagen o video abierto en el chat; badges de no leídos en Chats y Llamadas; intro alineada con iOS; llamadas y videollamadas revisadas; APK / build cargado en Play Store.</li>
+        <li><strong>Facebook Login</strong> con la misma app Meta que iOS (detalle y salvedad de aprobación Meta en la sección III).</li>
+        <li><strong>Zuitch AI:</strong> asistente flotante (historial, chat nuevo, borrado); clasificador de intención; tope de recomendaciones / docs; panel en <a class="ext" href="https://zuitch.com/admin-cp/zuitch-ai" target="_blank" rel="noopener">admin-cp/zuitch-ai</a>; calificación Útil / No útil; circuito OK / Corregir; primera ronda de corrección aplicada.</li>
+      </ul>
+    </section>
+
+    <section class="block">
+      <h2>Vb. Código pasado al GitHub de Zuitch</h2>
+      <p class="lead">Las partes dejan constancia de que el código de la <strong>web</strong>, la app <strong>Android</strong> vigente, la app <strong>iOS</strong>, la infraestructura de <strong>live</strong> y los <strong>respaldos históricos de Android</strong> <strong>ya están pasados al GitHub de Zuitch</strong> (cuenta <a class="ext" href="https://github.com/AlfaBusines2025" target="_blank" rel="noopener">AlfaBusines2025</a>). Los enlaces siguientes son la prueba de esa entrega. Existen además archivos de respaldo en el servidor (aparte de Git); no se publican aquí rutas, dumps SQL ni claves.</p>
+
+      <h3>Repos oficiales</h3>
+      <ul class="plus-list">
+        <li><strong>Web:</strong> <a class="ext" href="https://github.com/AlfaBusines2025/zuitch.com" target="_blank" rel="noopener">github.com/AlfaBusines2025/zuitch.com</a> — respaldo del sitio (httpdocs).</li>
+        <li><strong>Android vigente:</strong> <a class="ext" href="https://github.com/AlfaBusines2025/ZuitchMessegerAndroid" target="_blank" rel="noopener">github.com/AlfaBusines2025/ZuitchMessegerAndroid</a>.</li>
+        <li><strong>iOS:</strong> <a class="ext" href="https://github.com/AlfaBusines2025/ZuitchIOS" target="_blank" rel="noopener">github.com/AlfaBusines2025/ZuitchIOS</a>.</li>
+        <li><strong>Live:</strong> <a class="ext" href="https://github.com/AlfaBusines2025/live.zuitch.com" target="_blank" rel="noopener">github.com/AlfaBusines2025/live.zuitch.com</a> — infraestructura / despliegue de <a class="ext" href="https://live.zuitch.com" target="_blank" rel="noopener">live.zuitch.com</a> (repositorio privado; el enlace abre para quien tenga acceso).</li>
+      </ul>
+
+      <h3>Apps cargadas en las tiendas</h3>
+      <ul class="plus-list">
+        <li><strong>Google Play:</strong> <a class="ext" href="https://play.google.com/store/apps/details?id=com.zuitch.app" target="_blank" rel="noopener">play.google.com/store/apps/details?id=com.zuitch.app</a> (paquete <code>com.zuitch.app</code>).</li>
+        <li><strong>App Store:</strong> <a class="ext" href="https://apps.apple.com/us/app/com.zuitch.app/id6759182040" target="_blank" rel="noopener">apps.apple.com/us/app/com.zuitch.app/id6759182040</a> (id <code>6759182040</code>).</li>
+      </ul>
+      <p class="lead" style="font-size:0.9rem">Los mismos enlaces figuran en el sitio en el bloque «Obtener aplicaciones móviles».</p>
+
+      <h3>Respaldos históricos de Android (misma cuenta)</h3>
+      <p class="lead">Ya no son la entrega vigente; se listan como historial pasado al GitHub de Zuitch:</p>
+      <ul class="plus-list">
+        <li><a class="ext" href="https://github.com/AlfaBusines2025/zuitch_android" target="_blank" rel="noopener">zuitch_android</a> — abril 2025.</li>
+        <li><a class="ext" href="https://github.com/AlfaBusines2025/zuitch_android_2" target="_blank" rel="noopener">zuitch_android_2</a> — mayo–junio 2025.</li>
+        <li><a class="ext" href="https://github.com/AlfaBusines2025/zuitch_android_final" target="_blank" rel="noopener">zuitch_android_final</a> — junio 2025.</li>
+        <li><a class="ext" href="https://github.com/AlfaBusines2025/WoWonderMessengerAndroid" target="_blank" rel="noopener">WoWonderMessengerAndroid</a> — julio 2025.</li>
+      </ul>
     </section>
 
     <section class="block">

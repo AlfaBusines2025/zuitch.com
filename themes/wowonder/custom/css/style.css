@@ -79,6 +79,83 @@ Add here your custom css styles Example: p { text-align: center; color: red; }
 }
 
 /*
+ * Username flush against the avatar on desktop, tablet and phone:
+ * composer (.sun_pub_name) and every post heading.
+ */
+.publisher-box .post-avatar {
+  left: 12px !important;
+}
+
+.sun_pub_name {
+  left: 54px !important;
+  right: auto !important;
+  margin: 0 !important;
+  padding-top: 16px;
+  width: auto !important;
+  max-width: calc(100% - 96px);
+  text-align: left !important;
+}
+
+.sun_pub_name span {
+  display: inline-block;
+  text-align: left !important;
+}
+
+.publisher-box textarea.postText {
+  text-align: left !important;
+  padding-left: 54px !important;
+}
+
+.post .post-heading {
+  display: flex !important;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left !important;
+  height: auto !important;
+  min-height: 64px;
+  gap: 10px;
+  box-sizing: border-box;
+}
+
+.post .post-heading > .image {
+  order: 1;
+  float: none !important;
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.post .post-heading > .meta {
+  order: 2;
+  float: none !important;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0 !important;
+  text-align: left !important;
+}
+
+.post .post-heading > div:not(.image):not(.meta) {
+  order: 3;
+  float: none !important;
+  flex: 0 0 auto;
+  margin-left: auto;
+  margin-right: 0;
+}
+
+.post .post-heading .avatar {
+  margin: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+.post .post-heading .meta .title,
+.post .post-heading .meta .title a,
+.post .post-heading .meta .title b,
+.post .post-heading .meta .title small,
+.post .post-heading .meta h6,
+.post .post-heading .meta .time {
+  text-align: left !important;
+}
+
+/*
  * Mobile home: no horizontal pan, fixed navbar on iOS, publisher name flush left.
  * Do NOT put overflow-x:hidden on html/body - that turns body into the scroll
  * container on iOS/WKWebView and breaks position:fixed on the navbar.
@@ -285,18 +362,5 @@ Add here your custom css styles Example: p { text-align: center; color: red; }
   .wow_home_stories ul.status-list {
     margin-left: 0 !important;
     margin-right: 0 !important;
-  }
-
-  /* Publisher username flush left next to avatar */
-  .sun_pub_name {
-    left: 50px !important;
-    right: auto !important;
-    margin-left: 0 !important;
-    text-align: left !important;
-    width: auto !important;
-  }
-
-  .sun_pub_name span {
-    text-align: left !important;
   }
 }
