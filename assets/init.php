@@ -43,13 +43,23 @@ if (!function_exists('Wo_UserIdFromAccessToken')) {
     function Wo_UserIdFromAccessToken($token)
     {
         global $sqlConnect;
+        if (empty($token) || empty($sqlConnect)) {
+            return 0;
+        }
         $token = Wo_Secure($token);
-        $q     = mysqli_query($sqlConnect,
-                  "SELECT user_id FROM " . T_USERS . "
-                   WHERE access_token = '{$token}' LIMIT 1");
-        if (mysqli_num_rows($q) == 1) {
-            $f = mysqli_fetch_assoc($q);
-            return (int) $f['user_id'];
+        // App tokens live in Wo_AppsSessions.session_id (same as Wo_ValidateAccessToken).
+        // PHP 8.1+ throws on bad SQL; never query a non-existent users.access_token column.
+        try {
+            $q = mysqli_query(
+                $sqlConnect,
+                "SELECT user_id FROM " . T_APP_SESSIONS . " WHERE `session_id` = '{$token}' LIMIT 1"
+            );
+            if ($q && mysqli_num_rows($q) == 1) {
+                $f = mysqli_fetch_assoc($q);
+                return !empty($f['user_id']) ? (int) $f['user_id'] : 0;
+            }
+        } catch (Throwable $e) {
+            return 0;
         }
         return 0;
     }
@@ -81,11 +91,21 @@ if (empty($_SESSION['user_id'])) {
             setcookie('user_id', $session, time() + (10 * 365 * 24 * 60 * 60), '/', '', true, true);
             setcookie('access_token', $mobile_token, time() + (10 * 365 * 24 * 60 * 60), '/', '', true, true);
 
-            /* 1.5  Limpiar la URL (opcional) */
+            /* 1.5  Limpiar la URL solo en páginas webview — NUNCA en /api (rompe clientes nativos) */
             if (isset($_GET['access_token'])) {
-                $clean = strtok($_SERVER['REQUEST_URI'], '?');
-                header('Location: ' . $clean);
-                exit;
+                $req_path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+                $req_path = is_string($req_path) ? strtolower($req_path) : '';
+                $is_api_path = (
+                    strpos($req_path, '/api') === 0
+                    || strpos($req_path, '/api-v2.php') !== false
+                    || strpos($req_path, '/requests.php') !== false
+                    || strpos($req_path, '/app_api') === 0
+                );
+                if (!$is_api_path) {
+                    $clean = strtok($_SERVER['REQUEST_URI'], '?');
+                    header('Location: ' . $clean);
+                    exit;
+                }
             }
         }
     }
