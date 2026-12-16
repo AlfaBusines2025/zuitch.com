@@ -1,14 +1,27 @@
 <style>
 <?php
-$wo_reel_archivo_url = (empty($wo['config']['site_url']) ? '' : rtrim($wo['config']['site_url'], '/')) . '/assets/fonts/reel/ArchivoBlack-Regular.ttf';
+$wo_reel_fonts_base = (empty($wo['config']['site_url']) ? '' : rtrim($wo['config']['site_url'], '/')) . '/assets/fonts/reel';
+$wo_reel_archivo_url = $wo_reel_fonts_base . '/ArchivoBlack-Regular.ttf';
+$wo_reel_ff = function ($family, $file, $weight = '700', $style = 'normal') use ($wo_reel_fonts_base) {
+    $url = htmlspecialchars($wo_reel_fonts_base . '/' . $file, ENT_QUOTES, 'UTF-8');
+    $fam = htmlspecialchars($family, ENT_QUOTES, 'UTF-8');
+    echo "@font-face{font-family:'{$fam}';font-style:{$style};font-weight:{$weight};font-display:swap;src:url('{$url}') format('truetype');}\n";
+};
+$wo_reel_ff('DejaVu Sans', 'DejaVuSans-Bold.ttf', '700');
+$wo_reel_ff('DejaVu Serif', 'DejaVuSerif-Bold.ttf', '700');
+$wo_reel_ff('DejaVu Sans Mono', 'DejaVuSansMono-Bold.ttf', '700');
+$wo_reel_ff('DejaVu Sans Condensed', 'DejaVuSansCondensed-Bold.ttf', '700');
+$wo_reel_ff('Comic Neue', 'ComicNeue-Bold.ttf', '700');
+$wo_reel_ff('Archivo Black', 'ArchivoBlack-Regular.ttf', '400');
+$wo_reel_ff('Anton', 'Anton-Regular.ttf', '400');
+$wo_reel_ff('Bebas Neue', 'BebasNeue-Regular.ttf', '400');
+$wo_reel_ff('Pacifico', 'Pacifico-Regular.ttf', '400');
+$wo_reel_ff('Lobster', 'Lobster-Regular.ttf', '400');
+$wo_reel_ff('Bangers', 'Bangers-Regular.ttf', '400');
+$wo_reel_ff('Righteous', 'Righteous-Regular.ttf', '400');
+$wo_reel_ff('Oswald', 'Oswald-Bold.ttf', '700');
+$wo_reel_ff('Rubik Mono One', 'RubikMonoOne-Regular.ttf', '400');
 ?>
-@font-face {
-    font-family: 'Archivo Black';
-    font-style: normal;
-    font-weight: 400;
-    font-display: swap;
-    src: url('<?php echo htmlspecialchars($wo_reel_archivo_url, ENT_QUOTES, 'UTF-8'); ?>') format('truetype');
-}
 #reel_video_preview::-webkit-media-controls,
 #reel_video_preview::-webkit-media-controls-enclosure,
 #reel_video_preview::-webkit-media-controls-panel {
@@ -19,10 +32,317 @@ $wo_reel_archivo_url = (empty($wo['config']['site_url']) ? '' : rtrim($wo['confi
     -webkit-appearance: none;
 }
 /* Área de edición: marco 9:16 centrado (mismo ratio que salida 1080×1920) */
+.wo_reels_editor_page {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    height: 100dvh !important;
+    max-height: 100% !important;
+    max-height: 100dvh !important;
+    z-index: 2147483000 !important;
+    background: #000 !important;
+    overflow: hidden !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-sizing: border-box !important;
+}
+body.reel-editor-open {
+    overflow: hidden !important;
+    background: #000 !important;
+    height: 100% !important;
+    height: 100dvh !important;
+}
+body.reel-editor-open html {
+    overflow: hidden !important;
+    background: #000 !important;
+}
+/* Ocultar chrome del sitio debajo/encima del editor (barra blanca del footer/nav) */
+body.reel-editor-open #zai-root,
+body.reel-editor-open #zai-fab,
+body.reel-editor-open #zai-panel,
+body.reel-editor-open #daas-widget-root,
+body.reel-editor-open [data-daas-widget],
+body.reel-editor-open [id*="daas"],
+body.reel-editor-open [class*="daas"],
+body.reel-editor-open iframe[src*="daas"],
+body.reel-editor-open iframe[src*="alfabusiness"],
+body.reel-editor-open .scroll-top-wrapper,
+body.reel-editor-open .navbar,
+body.reel-editor-open .navbar-default,
+body.reel-editor-open header,
+body.reel-editor-open footer,
+body.reel-editor-open .second-footer,
+body.reel-editor-open .footer-wrapper,
+body.reel-editor-open .user-bottom-nav,
+body.reel-editor-open .chat-container,
+body.reel-editor-open #footer_nav,
+body.reel-editor-open .footer-container {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+/* Cámara: absolute dentro del page (fixed anidado + 100dvh dejaba franja blanca en Android) */
+#reels-step-1 {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    z-index: 2 !important;
+    background: #000 !important;
+    overflow: hidden !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-sizing: border-box !important;
+}
+#reels-step-1 .reel-camera-stage {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    overflow: hidden !important;
+    background: #000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    transform: none;
+    transform-origin: center center;
+}
+#reels-step-1 .reel-camera-stage.is-mirrored {
+    transform: scaleX(-1);
+}
+#reels-step-1 #reel_camera_preview {
+    display: block !important;
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    object-fit: cover !important;
+    object-position: center center !important;
+    background: #000 !important;
+    transform: none !important;
+    -webkit-transform: none !important;
+}
+#reels-step-1 .reel-camera-controls {
+    position: absolute !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    z-index: 100 !important;
+    padding: 24px 20px max(24px, env(safe-area-inset-bottom, 0px)) !important;
+    background: linear-gradient(to top, rgba(0,0,0,0.75), transparent) !important;
+    box-sizing: border-box !important;
+}
+#reels-step-2.reel-step2-layout {
+    display: none;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    flex-direction: column;
+    background: #fff;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+#reels-step-2.reel-step2-layout.reel-step2-visible {
+    display: flex;
+}
+#reels-step-2 .reels-editor-form {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    margin: 0;
+}
+#reels-step-2 .wo_reels_top_toolbar {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    flex: 0 0 auto;
+    z-index: 20;
+    padding-top: max(12px, env(safe-area-inset-top, 0px));
+}
+#reels-step-2 .wo_reels_top_toolbar .reel-toolbar-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+}
+#reels-step-2 .wo_reels_top_toolbar .reel-toolbar-actions > button,
+#reels-step-2 .wo_reels_top_toolbar .reel-toolbar-actions > label {
+    flex-shrink: 0;
+}
+@media (max-width: 420px) {
+    #reels-step-2 .wo_reels_top_toolbar .reel-toolbar-actions {
+        gap: 6px;
+    }
+    #reels-step-2 .wo_reels_top_toolbar .reel-toolbar-actions > button {
+        width: 36px !important;
+        height: 36px !important;
+    }
+}
+#reels-step-2 .wo_reels_video_fullscreen {
+    position: relative !important;
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin-top: 0 !important;
+    overflow: hidden !important;
+    background: #000;
+}
+#reels-step-2 .wo_reels_trim_timeline {
+    flex: 0 0 auto;
+}
+#reels-step-2 .wo_reels_bottom_bar {
+    position: relative !important;
+    bottom: auto !important;
+    left: auto !important;
+    right: auto !important;
+    flex: 0 0 auto;
+    z-index: 20;
+    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+}
 .wo_reels_video_fullscreen {
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
+}
+.reel-selected-sound {
+    display: none;
+    position: absolute;
+    left: 12px;
+    right: 72px;
+    bottom: 58px;
+    z-index: 42;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100% - 84px);
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.62);
+    color: #fff;
+    border: none;
+    text-align: left;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+.reel-selected-sound.is-visible {
+    display: flex;
+}
+.reel-selected-sound svg {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    fill: #2E9FFF;
+}
+.reel-selected-sound span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 600;
+}
+/* Overlay de carga independiente del picker (evita display:none / overflow del WebView). */
+#reel_sound_loading_overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 2147483646;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    background: #000;
+    color: #fff;
+    text-align: center;
+    padding: 24px;
+    pointer-events: auto;
+    box-sizing: border-box;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+#reel_sound_loading_overlay.is-visible {
+    display: flex !important;
+}
+#reel_sound_loading_overlay .reel-sound-loading-eq {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 5px;
+    height: 42px;
+}
+#reel_sound_loading_overlay .reel-sound-loading-eq span {
+    display: block;
+    width: 6px;
+    border-radius: 3px;
+    background: linear-gradient(180deg, #2E9FFF, #A9C6D9);
+    animation: reelSoundEq 0.9s ease-in-out infinite;
+}
+#reel_sound_loading_overlay .reel-sound-loading-eq span:nth-child(1) { height: 14px; animation-delay: 0s; }
+#reel_sound_loading_overlay .reel-sound-loading-eq span:nth-child(2) { height: 28px; animation-delay: 0.12s; }
+#reel_sound_loading_overlay .reel-sound-loading-eq span:nth-child(3) { height: 40px; animation-delay: 0.24s; }
+#reel_sound_loading_overlay .reel-sound-loading-eq span:nth-child(4) { height: 22px; animation-delay: 0.36s; }
+#reel_sound_loading_overlay .reel-sound-loading-eq span:nth-child(5) { height: 32px; animation-delay: 0.48s; }
+@keyframes reelSoundEq {
+    0%, 100% { transform: scaleY(0.45); opacity: 0.65; }
+    50% { transform: scaleY(1); opacity: 1; }
+}
+#reel_sound_loading_overlay strong {
+    font-size: 18px;
+    font-weight: 700;
+}
+#reel_sound_loading_overlay .reel-sound-loading-sub {
+    margin: 0;
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.72);
+}
+#reel_sound_loading_overlay .reel-sound-loading-bar-wrap {
+    width: min(280px, 78vw);
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    overflow: hidden;
+}
+#reel_sound_loading_overlay .reel-sound-loading-bar {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #2E9FFF, #64B5F6);
+    transition: width 0.18s ease-out;
+}
+#reel_sound_loading_overlay .reel-sound-loading-pct {
+    font-size: 20px;
+    font-weight: 800;
+    color: #A9C6D9;
+    min-height: 1.2em;
+    letter-spacing: 0.02em;
 }
 .wo_reels_edit_stage {
     position: relative;
@@ -32,6 +352,42 @@ $wo_reel_archivo_url = (empty($wo['config']['site_url']) ? '' : rtrim($wo['confi
     box-sizing: border-box;
     max-width: 100%;
     max-height: 100%;
+    container-type: inline-size;
+    container-name: reel-edit-stage;
+}
+/* Preview de marca de agua (misma esquina que el burn-in ffmpeg). */
+#reel_wm_preview {
+    position: absolute;
+    right: 3.5%;
+    bottom: 11%;
+    z-index: 35;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    max-width: 42%;
+    pointer-events: none;
+    user-select: none;
+    opacity: 0.92;
+}
+#reel_wm_preview img {
+    width: clamp(36px, 13cqi, 72px);
+    height: auto;
+    display: block;
+}
+#reel_wm_preview span {
+    display: block;
+    max-width: 100%;
+    color: #fff;
+    font-family: 'DejaVu Sans', system-ui, sans-serif;
+    font-weight: 700;
+    font-size: clamp(9px, 2.6cqi, 13px);
+    line-height: 1.15;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
 }
 /* Flex: centra el <video> de verdad en WebKit/iOS (object-fit + 100% suele pegarlo arriba). */
 .wo_reels_video_fit {
@@ -64,9 +420,12 @@ $wo_reel_archivo_url = (empty($wo['config']['site_url']) ? '' : rtrim($wo['confi
     width: 100%;
     max-width: 100%;
     min-width: 0;
-    overflow-x: auto;
-    overflow-y: hidden;
-    white-space: nowrap;
+    overflow-x: hidden;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    resize: none;
+    line-height: 1.25;
 }
 /* Ocupa el ancho útil del panel (nunca más ancho que la pantalla). */
 #reel_text_editor_wrap {
@@ -85,6 +444,165 @@ $wo_reel_archivo_url = (empty($wo['config']['site_url']) ? '' : rtrim($wo['confi
     --reel-audio-cyan-dim: rgba(46, 159, 255, 0.42);
     --reel-audio-surface: #0a0f14;
     --reel-audio-border: #1e2d38;
+}
+/* Buscador de audio: fuera del form, pantalla completa, sin estilos del tema */
+#reel_sound_picker {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 2147483640;
+    flex-direction: column;
+    box-sizing: border-box;
+    background: #000;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    pointer-events: auto;
+}
+#reel_sound_picker.reel-sound-picker-open {
+    display: flex;
+}
+#reel_sound_picker .reel-sound-picker-head {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-bottom: 1px solid #1e2d38;
+}
+#reel_sound_picker .reel-sound-picker-head strong {
+    font-size: 16px;
+    font-weight: 700;
+}
+#reel_sound_picker #reel_sound_picker_close {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid rgba(169, 198, 217, 0.35);
+    background: #121a22;
+    color: #fff;
+    font-size: 18px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+#reel_sound_picker .reel-sound-picker-body {
+    flex: 1;
+    overflow: auto;
+    padding: 14px 16px 28px;
+    -webkit-overflow-scrolling: touch;
+}
+#reel_sound_picker .reel-sound-search-row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+    width: 100%;
+}
+#reel_sound_picker #reel_sound_q {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 12px 14px;
+    border: none;
+    border-radius: 12px;
+    background: #121a22;
+    color: #fff;
+    font-size: 15px;
+    outline: none;
+    box-shadow: inset 0 0 0 1px #1e2d38;
+}
+#reel_sound_picker #reel_sound_q::placeholder {
+    color: #7e97a8;
+}
+#reel_sound_picker #reel_sound_search_btn {
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0 16px;
+    border: none;
+    border-radius: 12px;
+    background: #2E9FFF;
+    color: #fff;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    box-shadow: 0 2px 12px rgba(46, 159, 255, 0.35);
+}
+#reel_sound_picker .reel-sound-status {
+    margin: 10px 0 0;
+    min-height: 18px;
+    color: #8eb4c9;
+    font-size: 13px;
+}
+#reel_sound_picker .reel-sound-results,
+#reel_sound_picker .reel-sound-saved {
+    margin-top: 12px;
+}
+#reel_sound_picker .reel-sound-saved h4 {
+    margin: 0 0 10px;
+    font-size: 14px;
+    color: #A9C6D9;
+}
+#reel_sound_picker .reel-sound-row {
+    display: flex;
+    width: 100%;
+    text-align: left;
+    gap: 12px;
+    align-items: center;
+    margin: 0 0 8px;
+    padding: 10px;
+    border: 1px solid #1e2d38;
+    border-radius: 12px;
+    background: #0a0f14;
+    color: #fff;
+    cursor: pointer;
+}
+#reel_sound_picker .reel-sound-row-thumb {
+    flex: 0 0 72px;
+    width: 72px;
+    height: 72px;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #121a22;
+}
+#reel_sound_picker .reel-sound-row-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+#reel_sound_picker .reel-sound-row strong {
+    display: block;
+    font-size: 14px;
+    line-height: 1.25;
+}
+#reel_sound_picker .reel-sound-row em {
+    display: block;
+    margin-top: 2px;
+    font-style: normal;
+    font-size: 12px;
+    color: #8eb4c9;
+}
+#reel_sound_picker .reel-sound-row .reel-sound-row-use {
+    flex-shrink: 0;
+    color: #2E9FFF;
+    font-weight: 700;
+    font-size: 13px;
+}
+#reel_sound_picker .reel-sound-upload-btn {
+    display: block;
+    width: 100%;
+    margin: 14px 0 0;
+    padding: 14px;
+    border: 1px solid rgba(46, 159, 255, 0.45);
+    border-radius: 12px;
+    background: #121a22;
+    color: #fff;
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+}
+#reel_sound_picker .reel-sound-upload-btn:hover {
+    background: #1a2430;
 }
 .reel-audio-wave-frame {
     background: var(--reel-audio-pastel);
@@ -261,22 +779,22 @@ input[type="range"].reel-audio-range {
 }
 </style>
 
-<div class="wo_reels_editor_page" style="position:fixed;top:0;left:0;right:0;bottom:0;background:#fff;z-index:9999;overflow:hidden;">
+<div class="wo_reels_editor_page">
                     <!-- Paso 1: Cámara / Cargar video - Pantalla completa -->
-                    <div id="reels-step-1" style="position:fixed;top:0;left:0;right:0;bottom:0;background:#000;z-index:10000;display:flex;flex-direction:column;">
+                    <div id="reels-step-1">
                         <!-- Barra superior -->
-                        <div style="position:absolute;top:0;left:0;right:0;padding:15px;z-index:100;display:flex;justify-content:space-between;align-items:center;">
-                            <button type="button" id="reels_close_camera_btn" style="width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,0.5);border:none;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:20px;font-weight:bold;">×</button>
+                        <div style="position:absolute;top:0;left:0;right:0;padding:max(12px, env(safe-area-inset-top, 0px)) 15px 15px;z-index:100;display:flex;justify-content:space-between;align-items:center;pointer-events:none;">
+                            <button type="button" id="reels_close_camera_btn" style="pointer-events:auto;width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,0.5);border:none;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:20px;font-weight:bold;">×</button>
                             <div style="width:40px;height:40px;"></div>
                         </div>
 
-                        <!-- Video de la cámara: centrado vertical/horizontal con cualquier relación de aspecto -->
-                        <div style="position:absolute;top:0;left:0;right:0;bottom:0;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#000;">
-                            <video id="reel_camera_preview" autoplay muted playsinline style="width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center center;background:#000;"></video>
+                        <!-- Cámara full-bleed; el espejo va en .reel-camera-stage.is-mirrored -->
+                        <div class="reel-camera-stage" id="reel_camera_stage">
+                            <video id="reel_camera_preview" autoplay muted playsinline webkit-playsinline x5-playsinline disablepictureinpicture></video>
                         </div>
 
-                        <!-- Barra inferior con controles -->
-                        <div style="position:absolute;bottom:0;left:0;right:0;padding:30px 20px;background:linear-gradient(to top, rgba(0,0,0,0.8), transparent);z-index:100;display:flex;justify-content:center;align-items:center;">
+                        <!-- Controles sobre la cámara (no debajo: evita franja blanca) -->
+                        <div class="reel-camera-controls" style="display:flex;justify-content:center;align-items:center;">
                             <div style="display:flex;align-items:center;gap:48px;">
                             <!-- Botón cargar video (izquierda) -->
                             <label for="reel_file_input" style="width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,0.45);border:2px solid rgba(255,255,255,0.7);display:flex;align-items:center;justify-content:center;cursor:pointer;margin:0;">
@@ -307,22 +825,24 @@ input[type="range"].reel-audio-range {
                     </div>
 
                     <!-- Paso 2: Edición y publicación -->
-                    <div id="reels-step-2" style="display:none;">
+                    <div id="reels-step-2" class="reel-step2-layout">
                         <form class="reels-editor-form" method="post" enctype="multipart/form-data">
                             <!-- Barra superior con iconos - Solo funcionales -->
-                            <div class="wo_reels_top_toolbar" style="position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:12px 15px;background:#fff;border-bottom:1px solid #e0e0e0;z-index:100;box-shadow:0 2px 4px rgba(0,0,0,0.05);">
-                                <button type="button" id="reels_close_btn" style="width:40px;height:40px;border-radius:50%;background:#f5f5f5;border:none;color:#333;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:20px;font-weight:bold;">×</button>
-                                <div style="display:flex;gap:10px;">
+                            <div class="wo_reels_top_toolbar" style="display:flex;justify-content:space-between;align-items:center;padding:12px 15px;background:#fff;border-bottom:1px solid #e0e0e0;box-shadow:0 2px 4px rgba(0,0,0,0.05);">
+                                <button type="button" id="reels_close_btn" style="width:40px;height:40px;border-radius:50%;background:#f5f5f5;border:none;color:#333;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:20px;font-weight:bold;flex-shrink:0;">×</button>
+                                <div class="reel-toolbar-actions">
                                     <button type="button" id="reel_text_toggle" style="width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#42A5F5,#2196F3);border:none;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 8px rgba(33,150,243,0.3);">
                                         <svg viewBox="0 0 24 24" style="width:22px;height:22px;fill:#fff;"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"></path></svg>
                                     </button>
                                     <button type="button" id="reel_tag_toggle" title="<?php echo htmlspecialchars($wo['lang']['tag'] ?? 'Etiquetar', ENT_QUOTES, 'UTF-8'); ?>" style="width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#42A5F5,#2196F3);border:none;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 8px rgba(33,150,243,0.3);">
                                         <i class="fa fa-tag" style="font-size:18px;"></i>
                                     </button>
-                                    <label id="reel_audio_toolbar_label" for="reel_audio_input" style="width:40px;height:40px;border-radius:50%;background:#f5f5f5;border:none;color:#333;display:flex;align-items:center;justify-content:center;cursor:pointer;margin:0;">
+                                    <?php if (function_exists('Wo_CanUseReelAudio') && Wo_CanUseReelAudio()) { ?>
+                                    <button type="button" id="reel_audio_toolbar_label" title="Audio" style="width:40px;height:40px;border-radius:50%;background:#f5f5f5;border:none;color:#333;display:flex;align-items:center;justify-content:center;cursor:pointer;margin:0;padding:0;">
                                         <svg viewBox="0 0 24 24" style="width:22px;height:22px;fill:#333;"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"></path></svg>
-                                        <input id="reel_audio_input" name="reel_audio" type="file" accept="audio/*" style="display:none;">
-                                    </label>
+                                    </button>
+                                    <?php } ?>
+                                    <input id="reel_audio_input" name="reel_audio" type="file" accept="audio/*,.mp3,.m4a,.wav" style="display:none;">
                                     <input id="reel_audio_replace_input" type="file" accept="audio/*" style="display:none;" aria-hidden="true" tabindex="-1">
                                     <button type="button" id="reel_download_btn" title="Descargar video editado" style="width:40px;height:40px;border-radius:50%;background:#f5f5f5;border:none;color:#333;display:flex;align-items:center;justify-content:center;cursor:pointer;">
                                         <svg viewBox="0 0 24 24" style="width:22px;height:22px;fill:#333;"><path d="M5 20h14v-2H5v2zm7-18v10.17l3.59-3.58L17 10l-5 5-5-5 1.41-1.41L11 12.17V2h1z"></path></svg>
@@ -331,7 +851,7 @@ input[type="range"].reel-audio-range {
                             </div>
 
                             <!-- Video en marco 9:16 centrado; texto y exportación alineados a 1080×1920 -->
-                            <div class="wo_reels_video_fullscreen" style="position:relative;width:100%;height:calc(100vh - 200px);min-height:500px;background:#000;overflow:hidden;margin-top:64px;">
+                            <div class="wo_reels_video_fullscreen">
                                 <div id="reel_edit_stage" class="wo_reels_edit_stage">
                                 <div class="wo_reels_video_fit">
                                 <video id="reel_video_preview" playsinline webkit-playsinline x5-playsinline disableremoteplayback controlslist="nodownload noplaybackrate noremoteplayback nofullscreen" style="pointer-events:none;"></video>
@@ -340,9 +860,36 @@ input[type="range"].reel-audio-range {
                                 <!-- Div transparente para capturar eventos de arrastre del texto -->
                                 <div id="reel_text_drag_area" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:31;cursor:move;"></div>
                                 <div id="reel_tag_layer" aria-hidden="true"></div>
+                                <?php
+                                $reel_wm_label = '';
+                                if (!empty($wo['user']['name'])) {
+                                    $reel_wm_label = (string) $wo['user']['name'];
+                                } elseif (!empty($wo['user']['username'])) {
+                                    $reel_wm_label = (string) $wo['user']['username'];
+                                }
+                                if (function_exists('mb_substr')) {
+                                    $reel_wm_label = mb_substr(trim($reel_wm_label), 0, 18, 'UTF-8');
+                                } else {
+                                    $reel_wm_label = substr(trim($reel_wm_label), 0, 18);
+                                }
+                                $reel_wm_icon = !empty($wo['config']['theme_url'])
+                                    ? rtrim($wo['config']['theme_url'], '/') . '/img/icon.png'
+                                    : '';
+                                if ($reel_wm_label !== '' && $reel_wm_icon !== '') {
+                                ?>
+                                <div id="reel_wm_preview" aria-hidden="true">
+                                    <img src="<?php echo htmlspecialchars($reel_wm_icon, ENT_QUOTES, 'UTF-8'); ?>" alt="" width="48" height="48" decoding="async">
+                                    <span><?php echo htmlspecialchars($reel_wm_label, ENT_QUOTES, 'UTF-8'); ?></span>
+                                </div>
+                                <?php } ?>
                                 <div id="reel_text_trash_zone" title="<?php echo $wo['lang']['delete'] ?? 'Eliminar'; ?>" style="display:none;position:absolute;bottom:58px;right:10px;width:52px;height:52px;border-radius:12px;background:rgba(0,0,0,0.5);border:2px dashed rgba(255,255,255,0.45);z-index:45;align-items:center;justify-content:center;pointer-events:none;box-sizing:border-box;">
                                     <svg viewBox="0 0 24 24" style="width:28px;height:28px;fill:rgba(255,255,255,0.9);"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"></path></svg>
                                 </div>
+
+                                <button type="button" id="reel_selected_sound" class="reel-selected-sound" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"></path></svg>
+                                    <span id="reel_selected_sound_text"></span>
+                                </button>
 
                                 <!-- Barra de control superpuesta en la parte inferior del video -->
                                 <div class="wo_reels_video_controls_overlay" style="position:absolute;bottom:0;left:0;right:0;background:linear-gradient(to top, rgba(0,0,0,0.8), transparent);padding:15px;display:flex;align-items:center;justify-content:space-between;z-index:40;pointer-events:auto;">
@@ -376,20 +923,27 @@ input[type="range"].reel-audio-range {
                                                 <div id="reel_text_size_thumb" style="position:absolute;left:50%;top:35%;width:26px;height:26px;background:#fff;border-radius:50%;box-shadow:0 2px 10px rgba(0,0,0,0.4);cursor:grab;transform:translate(-50%,-50%);"></div>
                                             </div>
                                         </div>
-                                        <div style="flex:1;display:flex;align-items:center;justify-content:center;padding:16px 12px 24px;">
+                                        <div id="reel_text_editor_mid" style="flex:1;display:flex;align-items:center;justify-content:center;padding:16px 12px 24px;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;">
                                             <div id="reel_text_editor_wrap">
-                                            <input id="reel_text_editor" type="text" maxlength="200" placeholder="<?php echo $wo['lang']['post_text']; ?>" autocomplete="off" style="min-width:0;width:100%;max-width:100%;padding:0;border:none;background:transparent;color:#fff;text-align:center;outline:none;font-size:28px;font-weight:700;display:block;vertical-align:middle;">
+                                            <textarea id="reel_text_editor" rows="1" maxlength="200" enterkeyhint="enter" placeholder="<?php echo $wo['lang']['post_text']; ?>" autocomplete="off" style="min-width:0;width:100%;max-width:100%;padding:0;border:none;background:transparent;color:#fff;text-align:center;outline:none;font-size:28px;font-weight:700;display:block;resize:none;overflow:hidden;line-height:1.25;white-space:pre-wrap;word-break:break-word;"></textarea>
                                             </div>
                                         </div>
                                     </div>
                                     <div id="reel_emoji_popover" style="display:none;flex-shrink:0;max-height:180px;overflow-y:auto;margin:0 12px 8px;padding:10px;background:#141414;border:1px solid #333;border-radius:10px;"></div>
                                     <div id="reel_font_carousel_wrap" style="flex-shrink:0;overflow-x:auto;padding:6px 0 14px;border-top:1px solid #1a1a1a;-webkit-overflow-scrolling:touch;scroll-margin-bottom:12px;">
                                         <div id="reel_font_carousel" style="display:flex;gap:10px;padding:0 14px;white-space:nowrap;">
-                                            <button type="button" class="reel-font-pill" data-font="mono" style="padding:10px 18px;border-radius:22px;border:1px solid #444;background:#1a1a1a;color:#fff;font-size:14px;cursor:pointer;font-family:ui-monospace,monospace;"><?php echo $wo['lang']['reel_style_typewriter'] ?? 'Máquina'; ?></button>
-                                            <button type="button" class="reel-font-pill" data-font="sans" style="padding:10px 18px;border-radius:22px;border:1px solid #444;background:#1a1a1a;color:#fff;font-size:15px;cursor:pointer;font-weight:800;font-family:Arial,sans-serif;"><?php echo $wo['lang']['reel_style_strong'] ?? 'Negrita'; ?></button>
-                                            <button type="button" class="reel-font-pill" data-font="meme" style="padding:10px 18px;border-radius:22px;border:1px solid #444;background:#1a1a1a;color:#fff;font-size:15px;cursor:pointer;font-weight:700;font-family:'Comic Sans MS','Chalkboard SE',cursive,sans-serif;"><?php echo $wo['lang']['reel_style_meme'] ?? 'Meme'; ?></button>
-                                            <button type="button" class="reel-font-pill" data-font="elegant" style="padding:10px 18px;border-radius:22px;border:1px solid #444;background:#1a1a1a;color:#fff;font-size:15px;cursor:pointer;font-style:italic;font-family:Georgia,serif;"><?php echo $wo['lang']['reel_style_elegant'] ?? 'Elegante'; ?></button>
-                                            <button type="button" class="reel-font-pill" data-font="direction" style="padding:10px 18px;border-radius:22px;border:1px solid #444;background:#1a1a1a;color:#fff;font-size:13px;cursor:pointer;font-weight:900;font-family:Impact,Haettenschweiler,'Archivo Black',sans-serif;letter-spacing:0.04em;"><?php echo $wo['lang']['reel_style_direction'] ?? 'DIRECCIÓN'; ?></button>
+                                            <button type="button" class="reel-font-pill" data-font="mono" style="padding:10px 18px;border-radius:22px;border:1px solid #444;background:#1a1a1a;color:#fff;font-size:14px;cursor:pointer;font-family:'DejaVu Sans Mono',monospace;font-weight:700;"><?php echo $wo['lang']['reel_style_typewriter'] ?? 'Máquina'; ?></button>
+                                            <button type="button" class="reel-font-pill" data-font="sans" style="padding:10px 18px;border-radius:22px;border:1px solid #444;background:#1a1a1a;color:#fff;font-size:15px;cursor:pointer;font-weight:800;font-family:'DejaVu Sans',sans-serif;"><?php echo $wo['lang']['reel_style_strong'] ?? 'Negrita'; ?></button>
+                                            <button type="button" class="reel-font-pill" data-font="meme" style="padding:10px 18px;border-radius:22px;border:1px solid #444;background:#1a1a1a;color:#fff;font-size:15px;cursor:pointer;font-weight:700;font-family:'Comic Neue',cursive,sans-serif;"><?php echo $wo['lang']['reel_style_meme'] ?? 'Meme'; ?></button>
+                                            <button type="button" class="reel-font-pill" data-font="elegant" style="padding:10px 18px;border-radius:22px;border:1px solid #444;background:#1a1a1a;color:#fff;font-size:15px;cursor:pointer;font-style:italic;font-weight:700;font-family:'DejaVu Serif',serif;"><?php echo $wo['lang']['reel_style_elegant'] ?? 'Elegante'; ?></button>
+                                            <button type="button" class="reel-font-pill" data-font="direction" style="padding:10px 18px;border-radius:22px;border:1px solid #444;background:#1a1a1a;color:#fff;font-size:13px;cursor:pointer;font-weight:900;font-family:'Archivo Black',Anton,sans-serif;letter-spacing:0.04em;"><?php echo $wo['lang']['reel_style_direction'] ?? 'DIRECCIÓN'; ?></button>
+                                            <button type="button" class="reel-font-pill" data-font="bebas" style="padding:10px 18px;border-radius:22px;border:1px solid #444;background:#1a1a1a;color:#fff;font-size:16px;cursor:pointer;font-weight:400;font-family:'Bebas Neue',sans-serif;letter-spacing:0.06em;"><?php echo $wo['lang']['reel_style_bebas'] ?? 'TÍTULO'; ?></button>
+                                            <button type="button" class="reel-font-pill" data-font="script" style="padding:10px 18px;border-radius:22px;border:1px solid #444;background:#1a1a1a;color:#fff;font-size:15px;cursor:pointer;font-family:Pacifico,cursive;"><?php echo $wo['lang']['reel_style_script'] ?? 'Firma'; ?></button>
+                                            <button type="button" class="reel-font-pill" data-font="lobster" style="padding:10px 18px;border-radius:22px;border:1px solid #444;background:#1a1a1a;color:#fff;font-size:15px;cursor:pointer;font-family:Lobster,cursive;"><?php echo $wo['lang']['reel_style_lobster'] ?? 'Lobster'; ?></button>
+                                            <button type="button" class="reel-font-pill" data-font="bangers" style="padding:10px 18px;border-radius:22px;border:1px solid #444;background:#1a1a1a;color:#fff;font-size:15px;cursor:pointer;font-family:Bangers,cursive;letter-spacing:0.03em;"><?php echo $wo['lang']['reel_style_bangers'] ?? 'Boom'; ?></button>
+                                            <button type="button" class="reel-font-pill" data-font="righteous" style="padding:10px 18px;border-radius:22px;border:1px solid #444;background:#1a1a1a;color:#fff;font-size:14px;cursor:pointer;font-family:Righteous,sans-serif;"><?php echo $wo['lang']['reel_style_righteous'] ?? 'Retro'; ?></button>
+                                            <button type="button" class="reel-font-pill" data-font="oswald" style="padding:10px 18px;border-radius:22px;border:1px solid #444;background:#1a1a1a;color:#fff;font-size:15px;cursor:pointer;font-weight:700;font-family:Oswald,sans-serif;"><?php echo $wo['lang']['reel_style_oswald'] ?? 'Poster'; ?></button>
+                                            <button type="button" class="reel-font-pill" data-font="block" style="padding:10px 18px;border-radius:22px;border:1px solid #444;background:#1a1a1a;color:#fff;font-size:13px;cursor:pointer;font-family:'Rubik Mono One',monospace;"><?php echo $wo['lang']['reel_style_block'] ?? 'Bloque'; ?></button>
                                         </div>
                                     </div>
                                     <div id="reel_text_toolbar" style="flex-shrink:0;display:flex;justify-content:space-around;align-items:center;flex-wrap:wrap;gap:8px;padding:14px 8px calc(18px + env(safe-area-inset-bottom,0));background:#141414;border-top:1px solid #262626;">
@@ -401,7 +955,7 @@ input[type="range"].reel-audio-range {
                                         <button type="button" id="reel_tb_align" title="<?php echo $wo['lang']['alignment'] ?? 'Alinear'; ?>" style="width:44px;height:44px;border-radius:12px;border:none;background:#2a2a2a;color:#fff;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;">
                                             <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M3 17h18v2H3v-2zm0-6h12v2H3v-2zm0-6h18v2H3V5zm0 12h10v2H3v-2z"/></svg>
                                         </button>
-                                        <button type="button" id="reel_tb_box" title="<?php echo $wo['lang']['reel_text_box'] ?? 'Fondo'; ?>" style="width:44px;height:44px;border-radius:12px;border:none;background:#2a2a2a;color:#fff;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;border:2px solid #555;">A</button>
+                                        <button type="button" id="reel_tb_box" title="<?php echo htmlspecialchars($wo['lang']['reel_text_box_none'] ?? 'Sin fondo (doble toque = quitar caja)', ENT_QUOTES, 'UTF-8'); ?>" aria-label="Sin fondo" style="width:44px;height:44px;border-radius:12px;border:none;background:#2a2a2a;color:#fff;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;border:2px solid #4caf50;">∅</button>
                                         <button type="button" id="reel_emoji_toggle" title="<?php echo $wo['lang']['emoji'] ?? 'Emojis'; ?>" style="width:44px;height:44px;border-radius:12px;border:none;background:#2a2a2a;color:#fff;cursor:pointer;padding:0;font-size:22px;line-height:1;">😊</button>
                                     </div>
                                     <input type="color" id="reel_text_color" value="#ffffff" style="position:absolute;opacity:0;width:1px;height:1px;pointer-events:none;left:-100px;top:0;">
@@ -426,6 +980,7 @@ input[type="range"].reel-audio-range {
                                 </div>
                                 <input type="hidden" id="reel_trim_start" name="reel_trim_start" value="0">
                                 <input type="hidden" id="reel_trim_end" name="reel_trim_end" value="0">
+                                <input type="hidden" id="reel_sound_id" name="reel_sound_id" value="0">
                                 <input type="hidden" id="reel_audio_start" name="reel_audio_start" value="0">
                                 <input type="hidden" id="reel_audio_duration" name="reel_audio_duration" value="0">
                                 <input type="hidden" id="reel_music_volume" name="reel_music_volume" value="1">
@@ -509,7 +1064,7 @@ input[type="range"].reel-audio-range {
 
                             <!-- Campos ocultos para el servidor -->
                             <div style="display:none;">
-                                <input id="reel_text" name="reel_text" type="text" maxlength="200">
+                                <input id="reel_text" name="reel_text" type="hidden" value="">
                                 <input type="hidden" name="reel_tags_json" id="reel_tags_json" value="">
                                 <input type="hidden" name="reel_texts_json" id="reel_texts_json" value="">
                                 <input type="hidden" name="reel_text_x" id="reel_text_x" value="0">
@@ -538,16 +1093,49 @@ input[type="range"].reel-audio-range {
                                 $cta_wrap_class = 'zuitch-cta-form-reels';
                                 echo Wo_LoadPage('story/includes/cta-contact-form');
                             ?>
-                            <style>.zuitch-cta-form-reels.zuitch-cta-form{padding:10px 15px 80px;border-top:1px solid #e0e0e0;background:#fff;}</style>
+                            <style>.zuitch-cta-form-reels.zuitch-cta-form{flex:0 0 auto;padding:8px 15px;border-top:1px solid #e0e0e0;background:#fff;max-height:120px;overflow:auto;}</style>
 
                             <!-- Barra inferior con título y botón enviar -->
-                            <div class="wo_reels_bottom_bar" style="position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:15px;background:#fff;border-top:1px solid #e0e0e0;z-index:100;box-shadow:0 -2px 8px rgba(0,0,0,0.05);gap:10px;">
+                            <div class="wo_reels_bottom_bar" style="display:flex;justify-content:space-between;align-items:center;padding:15px;background:#fff;border-top:1px solid #e0e0e0;box-shadow:0 -2px 8px rgba(0,0,0,0.05);gap:10px;">
                                 <input id="videoTitle" name="videoTitle" type="text" maxlength="150" placeholder="<?php echo $wo['lang']['add_video_title'] ?? 'Agregar título del video'; ?>" required style="flex:1;padding:12px 15px;border:1px solid #e0e0e0;border-radius:25px;background:#f5f5f5;color:#333;font-size:14px;outline:none;">
                                 <button type="submit" class="add_wow_loader" style="width:50px;height:50px;border-radius:50%;background:linear-gradient(135deg,#42A5F5,#2196F3);border:none;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(33,150,243,0.4);flex-shrink:0;">
                                     <svg viewBox="0 0 24 24" style="width:26px;height:26px;fill:#fff;"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"></path></svg>
                                 </button>
                             </div>
                         </form>
+
+                        <?php if (function_exists('Wo_CanUseReelAudio') && Wo_CanUseReelAudio()) { ?>
+                        <div id="reel_sound_picker" aria-hidden="true">
+                            <div class="reel-sound-picker-head">
+                                <button type="button" id="reel_sound_picker_close" title="Volver">←</button>
+                                <strong>Audio</strong>
+                            </div>
+                            <div class="reel-sound-picker-body">
+                                <div class="reel-sound-search-row">
+                                    <input id="reel_sound_q" type="search" placeholder="Buscar audio" autocomplete="off" enterkeyhint="search">
+                                    <button type="button" id="reel_sound_search_btn">Buscar</button>
+                                </div>
+                                <p id="reel_sound_status" class="reel-sound-status"></p>
+                                <div id="reel_sound_results" class="reel-sound-results"></div>
+                                <button type="button" id="reel_sound_upload_btn" class="reel-sound-upload-btn">Cargar audio</button>
+                                <div id="reel_sound_saved" class="reel-sound-saved"></div>
+                            </div>
+                        </div>
+                        <div id="reel_sound_loading_overlay" aria-live="polite" aria-hidden="true">
+                            <div class="reel-sound-loading-eq" aria-hidden="true">
+                                <span></span><span></span><span></span><span></span><span></span>
+                            </div>
+                            <strong id="reel_sound_loading_text">Cargando canción…</strong>
+                            <p class="reel-sound-loading-sub" id="reel_sound_loading_sub">Un momento…</p>
+                            <div class="reel-sound-loading-bar-wrap">
+                                <div class="reel-sound-loading-bar" id="reel_sound_loading_bar"></div>
+                            </div>
+                            <div class="reel-sound-loading-pct" id="reel_sound_loading_pct">0%</div>
+                        </div>
+                        <?php if (!empty($wo['reel_prefill_sound'])) { ?>
+                        <script type="application/json" id="reel_prefill_sound"><?php echo json_encode($wo['reel_prefill_sound'], JSON_UNESCAPED_UNICODE); ?></script>
+                        <?php } ?>
+                        <?php } ?>
 
                         <div id="reel-publish-overlay" class="reel-publish-overlay" role="alertdialog" aria-live="polite" aria-hidden="true" aria-labelledby="reel-publish-title" aria-describedby="reel-publish-notice">
                             <div class="reel-publish-overlay-card">
@@ -582,7 +1170,7 @@ input[type="range"].reel-audio-range {
 #reel-publish-overlay {
     position: fixed;
     inset: 0;
-    z-index: 10050;
+    z-index: 10100;
     background: rgba(0, 0, 0, 0.65);
     display: none;
     align-items: center;
@@ -683,6 +1271,159 @@ $(function () {
             }
         }
     } catch (eOpenTag) {}
+    document.body.classList.add('reel-editor-open');
+    document.documentElement.classList.add('reel-editor-open');
+
+    /**
+     * Keep the fixed editor above the soft keyboard on mobile WebView.
+     * Many WebViews overlay the keyboard without shrinking 100dvh; visualViewport does shrink.
+     */
+    function getReelEditorViewportMetrics() {
+        var layoutH = Math.max(window.innerHeight || 0, document.documentElement.clientHeight || 0);
+        var vv = window.visualViewport;
+        var visH = (vv && vv.height) ? vv.height : layoutH;
+        var top = (vv && typeof vv.offsetTop === 'number') ? vv.offsetTop : 0;
+        var keyboardOpen = layoutH > 0 && (layoutH - visH) > 80;
+        return {
+            layoutH: layoutH,
+            visH: Math.max(180, Math.round(visH)),
+            top: keyboardOpen ? Math.max(0, Math.round(top)) : 0,
+            keyboardOpen: keyboardOpen
+        };
+    }
+
+    function syncReelTextStudioKeyboardLayout(metrics) {
+        var panel = document.getElementById('reel_text_panel');
+        var mid = document.getElementById('reel_text_editor_mid');
+        if (!panel) return;
+        var open = panel.style.display === 'flex' || (panel.style.display !== 'none' && window.getComputedStyle(panel).display === 'flex');
+        if (!open) {
+            panel.style.top = '';
+            panel.style.bottom = '';
+            panel.style.height = '';
+            panel.style.maxHeight = '';
+            if (mid) mid.style.alignItems = '';
+            return;
+        }
+        var m = metrics || getReelEditorViewportMetrics();
+        if (m.keyboardOpen) {
+            // Sit the studio in the visible viewport (below page chrome offset already in panel).
+            var panelTop = Math.max(m.top, 56);
+            var panelH = Math.max(160, m.visH - (panelTop - m.top));
+            panel.style.top = panelTop + 'px';
+            panel.style.bottom = 'auto';
+            panel.style.height = panelH + 'px';
+            panel.style.maxHeight = panelH + 'px';
+            if (mid) mid.style.alignItems = 'flex-start';
+        } else {
+            panel.style.top = '64px';
+            panel.style.bottom = '0';
+            panel.style.height = '';
+            panel.style.maxHeight = '';
+            if (mid) mid.style.alignItems = 'center';
+        }
+    }
+
+    function lockReelEditorViewport() {
+        var m = getReelEditorViewportMetrics();
+        if (!(m.layoutH > 0)) return;
+        var page = document.querySelector('.wo_reels_editor_page');
+        var step1 = document.getElementById('reels-step-1');
+        var step2 = document.getElementById('reels-step-2');
+        var h = m.keyboardOpen ? m.visH : m.layoutH;
+        var top = m.keyboardOpen ? m.top : 0;
+        if (page) {
+            page.style.top = top + 'px';
+            page.style.left = '0px';
+            page.style.right = '0px';
+            page.style.bottom = m.keyboardOpen ? 'auto' : '0px';
+            page.style.width = '100%';
+            page.style.height = h + 'px';
+            page.style.maxHeight = h + 'px';
+        }
+        if (step1) {
+            step1.style.height = h + 'px';
+            step1.style.minHeight = h + 'px';
+        }
+        if (step2) {
+            step2.style.height = h + 'px';
+            step2.style.minHeight = h + 'px';
+        }
+        syncReelTextStudioKeyboardLayout(m);
+        var textPanelEl = document.getElementById('reel_text_panel');
+        var textStudioOpen = textPanelEl && (
+            textPanelEl.style.display === 'flex' ||
+            (textPanelEl.style.display !== 'none' && window.getComputedStyle(textPanelEl).display === 'flex')
+        );
+        if (textStudioOpen && typeof sizeReelTextEditorToContent === 'function' && typeof textEditorInput !== 'undefined' && textEditorInput && textEditorInput.length) {
+            try { sizeReelTextEditorToContent(); } catch (eSize) {}
+        }
+    }
+
+    function ensureReelFocusedInputVisible(el) {
+        if (!el) return;
+        lockReelEditorViewport();
+        var target = el;
+        if (el.id === 'videoTitle') {
+            target = el.closest('.wo_reels_bottom_bar') || el;
+        } else if (el.id === 'reel_text_editor') {
+            target = document.getElementById('reel_text_editor_wrap') || el;
+        } else if (el.classList && el.classList.contains('form-control') && el.closest('.zuitch-cta-form')) {
+            target = el.closest('.zuitch-cta-form') || el;
+        }
+        setTimeout(function () {
+            try {
+                if (target && target.scrollIntoView) {
+                    target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
+                }
+            } catch (e1) {
+                try { if (target) target.scrollIntoView(false); } catch (e2) {}
+            }
+        }, 50);
+        setTimeout(function () {
+            lockReelEditorViewport();
+            try {
+                if (target && target.scrollIntoView) {
+                    target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
+                }
+            } catch (e3) {}
+        }, 300);
+    }
+
+    lockReelEditorViewport();
+    $(window).on('resize orientationchange', function () {
+        setTimeout(lockReelEditorViewport, 50);
+        setTimeout(lockReelEditorViewport, 300);
+    });
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', function () {
+            lockReelEditorViewport();
+        });
+        window.visualViewport.addEventListener('scroll', function () {
+            lockReelEditorViewport();
+        });
+    }
+
+    $(document).on('focusin.reelKeyboard', '#videoTitle, #reel_text_editor, #reel_tag_search_input, #reel_tag_external_url, #reel_tag_external_label, #reel_tag_external_img, #reel_sound_q, .zuitch-cta-form-reels input', function () {
+        ensureReelFocusedInputVisible(this);
+    });
+    $(document).on('focusout.reelKeyboard', '#videoTitle, #reel_text_editor, #reel_tag_search_input, #reel_tag_external_url, #reel_tag_external_label, #reel_tag_external_img, #reel_sound_q, .zuitch-cta-form-reels input', function () {
+        setTimeout(function () {
+            var ae = document.activeElement;
+            var still = ae && (
+                ae.id === 'videoTitle' ||
+                ae.id === 'reel_text_editor' ||
+                ae.id === 'reel_tag_search_input' ||
+                ae.id === 'reel_tag_external_url' ||
+                ae.id === 'reel_tag_external_label' ||
+                ae.id === 'reel_tag_external_img' ||
+                ae.id === 'reel_sound_q' ||
+                (ae.closest && ae.closest('.zuitch-cta-form-reels'))
+            );
+            if (!still) lockReelEditorViewport();
+        }, 100);
+    });
+
     var $step1   = $('#reels-step-1');
     var $step2   = $('#reels-step-2');
     var $form    = $('.reels-editor-form');
@@ -786,8 +1527,15 @@ $(function () {
     var mediaRecorder   = null;
     var recordedChunks  = [];
     var recordedBlob    = null;
+    var recordedMimeType = '';
+    var recordedFileExt  = 'webm';
     var uploadedFile    = null;
     var videoDuration   = 0;
+    var reelPreviewMetaRetry = 0;
+    var reelPreviewFailTimer = null;
+    var reelPreviewSeekFixing = false;
+    var recordedElapsedSec = 0;
+    var recordStartedAt = 0;
     var isPlaying       = false;
     var isDraggingStart = false;
     var isDraggingEnd   = false;
@@ -798,14 +1546,22 @@ $(function () {
     var overlayBoundsList = [];
     var selectedOverlayId = null;
     var draggingOverlayId = null;
+    /* Mismas familias que el burn-in ASS (assets/fonts/reel), no fuentes del sistema del móvil. */
     var REEL_FONT_CANVAS = {
-        sans: 'Arial',
-        serif: 'Georgia',
-        mono: 'Courier New, monospace',
-        narrow: 'Arial Narrow, Arial',
-        elegant: '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
-        meme: '"Comic Sans MS", "Chalkboard SE", "Trebuchet MS", cursive, sans-serif',
-        direction: 'Impact, Haettenschweiler, "Archivo Black", "Arial Narrow", sans-serif'
+        sans: '"DejaVu Sans", sans-serif',
+        serif: '"DejaVu Serif", serif',
+        mono: '"DejaVu Sans Mono", monospace',
+        narrow: '"DejaVu Sans Condensed", "DejaVu Sans", sans-serif',
+        elegant: '"DejaVu Serif", serif',
+        meme: '"Comic Neue", cursive, sans-serif',
+        direction: '"Archivo Black", Anton, sans-serif',
+        bebas: '"Bebas Neue", sans-serif',
+        script: 'Pacifico, cursive',
+        lobster: 'Lobster, cursive',
+        bangers: 'Bangers, cursive',
+        righteous: 'Righteous, sans-serif',
+        oswald: 'Oswald, sans-serif',
+        block: '"Rubik Mono One", monospace'
     };
     var REEL_SCALE_MIN = 0.28;
     var REEL_SCALE_MAX = 1.75;
@@ -948,17 +1704,23 @@ $(function () {
         reelEmojiPopover.data('reelEmojiBuilt', 1);
     }
 
+    /** Tamaño lógico (CSS px) del overlay; no usar canvas.width físico tras DPR. */
+    function reelTextCanvasCssSize() {
+        if (reelEditStage && reelEditStage.clientWidth > 0 && reelEditStage.clientHeight > 0) {
+            return { w: reelEditStage.clientWidth, h: reelEditStage.clientHeight };
+        }
+        var dpr = window.devicePixelRatio || 1;
+        if (textCanvas && textCanvas.width > 0 && textCanvas.height > 0) {
+            return { w: textCanvas.width / dpr, h: textCanvas.height / dpr };
+        }
+        return { w: 0, h: 0 };
+    }
+
     /** Misma base que drawTextOverlay: max(24, min(sw/15, sh/10)). */
     function reelCanvasBaseFontPx() {
-        var sw = 0;
-        var sh = 0;
-        if (textCanvas && textCanvas.width > 0 && textCanvas.height > 0) {
-            sw = textCanvas.width;
-            sh = textCanvas.height;
-        } else if (reelEditStage && reelEditStage.clientWidth > 0 && reelEditStage.clientHeight > 0) {
-            sw = reelEditStage.clientWidth;
-            sh = reelEditStage.clientHeight;
-        }
+        var sz = reelTextCanvasCssSize();
+        var sw = sz.w;
+        var sh = sz.h;
         if (sw <= 0 || sh <= 0) {
             return 46;
         }
@@ -966,11 +1728,9 @@ $(function () {
     }
 
     function reelEditStageWidthPx() {
-        if (textCanvas && textCanvas.width > 0) {
-            return textCanvas.width;
-        }
-        if (reelEditStage && reelEditStage.clientWidth > 0) {
-            return reelEditStage.clientWidth;
+        var sz = reelTextCanvasCssSize();
+        if (sz.w > 0) {
+            return sz.w;
         }
         return 360;
     }
@@ -1014,6 +1774,7 @@ $(function () {
         var family = REEL_FONT_CANVAS[fontKey] || REEL_FONT_CANVAS.meme;
         var px = getReelTextStudioPreviewFontPx(scale);
         var phRgb = reelEditorHexToRgb(st.fill);
+        var fillNearBlack = (phRgb.r + phRgb.g + phRgb.b) < 72;
         var ph = 'rgba(' + phRgb.r + ',' + phRgb.g + ',' + phRgb.b + ',0.45)';
         if (textEditorWrap.length) {
             if (st.drawBg && st.boxBorder) {
@@ -1026,6 +1787,7 @@ $(function () {
                     textAlign: ta
                 });
             } else {
+                /* Sin caja real: nunca fingir fondo blanco (confundía con “caja” al elegir negro). */
                 textEditorWrap.css({
                     backgroundColor: 'transparent',
                     borderRadius: '0',
@@ -1044,8 +1806,12 @@ $(function () {
             fontWeight: '700',
             fontStyle: italicCss,
             fontSize: px + 'px',
+            lineHeight: '1.25',
             textAlign: ta,
-            textShadow: 'none',
+            /* Negro sin caja: halo claro solo en estudio para leerlo sobre #000 (no se exporta). */
+            textShadow: (!st.drawBg && fillNearBlack)
+                ? '0 0 2px #fff, 0 0 6px rgba(255,255,255,0.85), 1px 1px 0 rgba(255,255,255,0.55)'
+                : 'none',
             WebkitTextStroke: '0 transparent',
             filter: 'none',
             display: 'block',
@@ -1054,9 +1820,11 @@ $(function () {
             width: '100%',
             maxWidth: '100%',
             minWidth: '0',
-            overflowX: 'auto',
-            overflowY: 'hidden',
-            whiteSpace: 'nowrap'
+            overflowX: 'hidden',
+            overflowY: 'auto',
+            whiteSpace: 'pre-wrap',
+            wordBreak: 'break-word',
+            resize: 'none'
         });
         var sid = 'reel-text-editor-placeholder-dyn';
         $('#' + sid).remove();
@@ -1075,9 +1843,20 @@ $(function () {
         el.style.maxWidth = '100%';
         el.style.minWidth = '0';
         el.style.boxSizing = 'border-box';
-        el.style.overflowX = 'auto';
-        el.style.overflowY = 'hidden';
-        el.style.whiteSpace = 'nowrap';
+        el.style.overflowX = 'hidden';
+        el.style.whiteSpace = 'pre-wrap';
+        el.style.wordBreak = 'break-word';
+        el.style.resize = 'none';
+        el.style.height = 'auto';
+        var m = (typeof getReelEditorViewportMetrics === 'function')
+            ? getReelEditorViewportMetrics()
+            : { visH: window.innerHeight || 0, keyboardOpen: false };
+        var baseH = m.visH || window.innerHeight || 0;
+        var maxFrac = m.keyboardOpen ? 0.28 : 0.4;
+        var maxH = Math.max(48, Math.floor(baseH * maxFrac));
+        var nextH = Math.min(Math.max(el.scrollHeight, 24), maxH);
+        el.style.height = nextH + 'px';
+        el.style.overflowY = el.scrollHeight > maxH ? 'auto' : 'hidden';
     }
 
     function genReelTextId() {
@@ -1120,9 +1899,22 @@ $(function () {
         if (reelTbItalic.length) reelTbItalic.css('background', ov.italic ? '#3949ab' : '#2a2a2a');
         if (reelTbBox.length) {
             var bm = ov.boxMode;
+            var boxLabels = [
+                'Sin fondo',
+                'Caja oscura',
+                'Caja de color',
+                'Caja blanca',
+                'Caja clara'
+            ];
+            reelTbBox.attr('title', boxLabels[bm] || 'Fondo');
+            reelTbBox.attr('aria-label', boxLabels[bm] || 'Fondo');
+            reelTbBox.text(bm === 0 ? '∅' : 'A');
             reelTbBox.css({
                 background: bm > 0 ? '#3949ab' : '#2a2a2a',
-                borderColor: bm > 0 ? '#7986cb' : '#555555'
+                borderColor: bm > 0 ? '#7986cb' : '#4caf50',
+                color: '#fff',
+                fontWeight: '800',
+                fontSize: bm === 0 ? '18px' : '14px'
             });
         }
     }
@@ -1579,6 +2371,12 @@ $(function () {
         reelEmojiPopover.hide();
         syncPanelFromSelection();
         textPanel.css({ display: 'flex', flexDirection: 'column' });
+        if (typeof syncReelTextStudioKeyboardLayout === 'function') {
+            syncReelTextStudioKeyboardLayout();
+        }
+        if (typeof lockReelEditorViewport === 'function') {
+            lockReelEditorViewport();
+        }
         requestAnimationFrame(function () {
             requestAnimationFrame(function () {
                 applyReelTextEditorPreview();
@@ -1586,6 +2384,9 @@ $(function () {
         });
         setTimeout(function () {
             textEditorInput.focus();
+            if (typeof ensureReelFocusedInputVisible === 'function' && textEditorInput[0]) {
+                ensureReelFocusedInputVisible(textEditorInput[0]);
+            }
         }, 50);
     }
 
@@ -1705,9 +2506,15 @@ $(function () {
     }
 
     function updateCanvasSize() {
-        if (textCanvas && reelEditStage) {
-            textCanvas.width = reelEditStage.clientWidth;
-            textCanvas.height = reelEditStage.clientHeight;
+        if (textCanvas && reelEditStage && textCtx) {
+            var cssW = reelEditStage.clientWidth;
+            var cssH = reelEditStage.clientHeight;
+            var dpr = window.devicePixelRatio || 1;
+            textCanvas.width = Math.floor(cssW * dpr);
+            textCanvas.height = Math.floor(cssH * dpr);
+            textCanvas.style.width = cssW + 'px';
+            textCanvas.style.height = cssH + 'px';
+            textCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
             drawTextOverlay();
         }
     }
@@ -1725,39 +2532,148 @@ $(function () {
         ctx.closePath();
     }
 
+    function reelOverlayTextLines(raw) {
+        var s = String(raw == null ? '' : raw);
+        s = s.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+        return s.split('\n');
+    }
+
+    function reelWrapOverlayLineByWidth(line, maxWidth) {
+        var out = [];
+        var src = String(line == null ? '' : line);
+        if (!src) return [''];
+        if (!textCtx || !isFinite(maxWidth) || maxWidth <= 8) return [src];
+        if (textCtx.measureText(src).width <= maxWidth) return [src];
+
+        var words = src.split(/(\s+)/);
+        var cur = '';
+        for (var wi = 0; wi < words.length; wi++) {
+            var token = words[wi];
+            if (token === '') continue;
+            var cand = cur + token;
+            if (!cur) {
+                if (textCtx.measureText(token).width <= maxWidth) {
+                    cur = token;
+                    continue;
+                }
+                var hardOnly = '';
+                for (var hi = 0; hi < token.length; hi++) {
+                    var ch = token.charAt(hi);
+                    var hcOnly = hardOnly + ch;
+                    if (hardOnly && textCtx.measureText(hcOnly).width > maxWidth) {
+                        out.push(hardOnly);
+                        hardOnly = ch;
+                    } else {
+                        hardOnly = hcOnly;
+                    }
+                }
+                cur = hardOnly;
+                continue;
+            }
+            if (textCtx.measureText(cand).width <= maxWidth) {
+                cur = cand;
+                continue;
+            }
+            if (cur.trim() !== '') out.push(cur.trimEnd());
+            cur = token.replace(/^\s+/, '');
+            if (cur && textCtx.measureText(cur).width > maxWidth) {
+                var hard = '';
+                for (var ci = 0; ci < cur.length; ci++) {
+                    var c = cur.charAt(ci);
+                    var hc = hard + c;
+                    if (hard && textCtx.measureText(hc).width > maxWidth) {
+                        out.push(hard);
+                        hard = c;
+                    } else {
+                        hard = hc;
+                    }
+                }
+                cur = hard;
+            }
+        }
+        if (cur.trim() !== '') out.push(cur.trimEnd());
+        return out.length ? out : [''];
+    }
+
+    function reelAutoWrapOverlayText(rawText, ov) {
+        var txt = String(rawText == null ? '' : rawText).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+        if (!txt || !textCtx || !textCanvas) return txt;
+        var sz = reelTextCanvasCssSize();
+        var sw = sz.w;
+        var sh = sz.h;
+        if (sw <= 0) return txt;
+        ensureOverlayFields(ov);
+        var baseFs = Math.max(24, Math.min(sw / 15, Math.max(1, sh) / 10));
+        var fontSize = baseFs * (Number(ov.fontScale) || 1);
+        var face = REEL_FONT_CANVAS[ov.font] || REEL_FONT_CANVAS.meme;
+        var italicPart = ov.italic ? 'italic ' : '';
+        var weightPart = 'bold ';
+        if (ov.font === 'direction') weightPart = '900 ';
+        else if (ov.font === 'bebas' || ov.font === 'script' || ov.font === 'lobster' || ov.font === 'bangers' || ov.font === 'righteous' || ov.font === 'block') weightPart = '400 ';
+        else if (ov.font === 'oswald') weightPart = '700 ';
+        textCtx.font = italicPart + weightPart + fontSize + 'px ' + face;
+        var pad = Math.max(8, fontSize * 0.18);
+        var maxW = Math.max(40, sw - pad * 2 - 10);
+        var measured = 0;
+        try { measured = textCtx.measureText(txt.replace(/\n/g, ' ')).width; } catch (eM) { measured = -1; }
+        var parts = reelOverlayTextLines(txt);
+        var wrapped = [];
+        for (var i = 0; i < parts.length; i++) {
+            var segs = reelWrapOverlayLineByWidth(parts[i], maxW);
+            for (var si = 0; si < segs.length; si++) wrapped.push(segs[si]);
+        }
+        var out = wrapped.join('\n');
+        return out;
+    }
+
     function drawTextOverlay() {
         if (!textCtx || !textCanvas) return;
-        textCtx.clearRect(0, 0, textCanvas.width, textCanvas.height);
+        var sz = reelTextCanvasCssSize();
+        var sw = sz.w;
+        var sh = sz.h;
+        textCtx.clearRect(0, 0, sw || textCanvas.width, sh || textCanvas.height);
         overlayBoundsList = [];
-        if (!hasReelTextLayers() || textCanvas.width <= 0 || textCanvas.height <= 0) {
+        if (!hasReelTextLayers() || sw <= 0 || sh <= 0) {
             syncReelTextHiddenFields();
             updateTrashZoneVisibility();
             applyReelTextDragAreaPointerState();
             return;
         }
-        var sw = textCanvas.width;
-        var sh = textCanvas.height;
         var baseFs = Math.max(24, Math.min(sw / 15, sh / 10));
         textCtx.textBaseline = 'middle';
         textOverlays.forEach(function (ov) {
             if (!ov.text || String(ov.text).trim() === '') return;
             ensureOverlayFields(ov);
             var fontSize = baseFs * ov.fontScale;
+            var lineGap = fontSize * 1.25;
             var face = REEL_FONT_CANVAS[ov.font] || REEL_FONT_CANVAS.meme;
             var italicPart = ov.italic ? 'italic ' : '';
-            var weightPart = ov.font === 'direction' ? '900 ' : 'bold ';
+            var weightPart = 'bold ';
+            if (ov.font === 'direction') {
+                weightPart = '900 ';
+            } else if (ov.font === 'bebas' || ov.font === 'script' || ov.font === 'lobster' || ov.font === 'bangers' || ov.font === 'righteous' || ov.font === 'block') {
+                weightPart = '400 ';
+            } else if (ov.font === 'oswald') {
+                weightPart = '700 ';
+            }
             textCtx.font = italicPart + weightPart + fontSize + 'px ' + face;
             var align = ov.align || 'center';
             textCtx.textAlign = align === 'left' ? 'left' : (align === 'right' ? 'right' : 'center');
             var x = (ov.x / 100) * sw;
             var y = (ov.y / 100) * sh;
             var txt = String(ov.text).trim();
-            if (ov.font === 'direction') {
+            if (ov.font === 'direction' || ov.font === 'bebas') {
                 txt = txt.toUpperCase();
             }
-            var textW = textCtx.measureText(txt).width;
+            var lines = reelOverlayTextLines(txt);
+            if (!lines.length) lines = [''];
+            var textW = 0;
+            for (var li = 0; li < lines.length; li++) {
+                textW = Math.max(textW, textCtx.measureText(lines[li]).width);
+            }
+            var blockH = lines.length > 1 ? ((lines.length - 1) * lineGap + fontSize) : fontSize;
             var pad = Math.max(8, fontSize * 0.18);
-            var halfH = fontSize / 2 + pad * 0.35;
+            var halfH = blockH / 2 + pad * 0.35;
             var bx0 = align === 'left' ? x - pad : (align === 'right' ? x - textW - pad : x - textW / 2 - pad);
             var bx1 = bx0 + textW + pad * 2;
             var by0 = y - halfH;
@@ -1785,7 +2701,10 @@ $(function () {
                 }
             }
             textCtx.fillStyle = st.fill;
-            textCtx.fillText(txt, x, y);
+            var firstY = y - ((lines.length - 1) * lineGap) / 2;
+            for (var lj = 0; lj < lines.length; lj++) {
+                textCtx.fillText(lines[lj], x, firstY + lj * lineGap);
+            }
             overlayBoundsList.push({
                 id: ov.id,
                 left: bx0,
@@ -1819,24 +2738,46 @@ $(function () {
         goToEditBtn.prop('disabled', true);
     }
 
-    function goToEdit() {
-        $step1.hide();
-        $step2.show();
-        if (previewVideo) {
-            previewVideo.controls = false;
-            previewVideo.removeAttribute('controls');
-            previewVideo.disablePictureInPicture = true;
-            previewVideo.setAttribute('disableremoteplayback', 'disableremoteplayback');
-            previewVideo.setAttribute('controlsList', 'nodownload noplaybackrate noremoteplayback nofullscreen');
-            previewVideo.load();
-        }
-        setTimeout(function() {
+    function scheduleReelStageLayout() {
+        function runLayout() {
             layoutReelEditStage();
             updateCanvasSize();
             if (videoDuration > 0) {
                 updateTimeline();
             }
             drawTextOverlay();
+        }
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(function () {
+                requestAnimationFrame(runLayout);
+            });
+        }
+        setTimeout(runLayout, 50);
+        setTimeout(runLayout, 320);
+    }
+
+    function goToEdit() {
+        $step1.hide();
+        $step2.addClass('reel-step2-visible');
+        document.body.classList.add('reel-editor-open');
+        reelPreviewMetaRetry = 0;
+        reelPreviewSeekFixing = false;
+        if (previewVideo) {
+            previewVideo.controls = false;
+            previewVideo.removeAttribute('controls');
+            previewVideo.disablePictureInPicture = true;
+            previewVideo.setAttribute('playsinline', 'playsinline');
+            previewVideo.setAttribute('webkit-playsinline', 'webkit-playsinline');
+            previewVideo.setAttribute('x5-playsinline', 'x5-playsinline');
+            previewVideo.setAttribute('disableremoteplayback', 'disableremoteplayback');
+            previewVideo.setAttribute('controlsList', 'nodownload noplaybackrate noremoteplayback nofullscreen');
+            // No llamar load() otra vez: en Android WebM resetea la duración a Infinity/0.
+        }
+        scheduleReelStageLayout();
+        setTimeout(function () {
+            onReelPreviewMetaReady();
+        }, 120);
+        setTimeout(function() {
             if (window.reelEditorOpenTagAfterEdit) {
                 window.reelEditorOpenTagAfterEdit = false;
                 setTimeout(function () {
@@ -1844,7 +2785,135 @@ $(function () {
                 }, 250);
             }
         }, 300);
+        if (reelPreviewFailTimer) {
+            clearTimeout(reelPreviewFailTimer);
+        }
+        reelPreviewFailTimer = setTimeout(function () {
+            if (videoDuration > 0.05) return;
+            // Último recurso: duración del reloj de grabación (el archivo sí tiene contenido).
+            if (recordedElapsedSec > 0.05 && recordedBlob) {
+                forceApplyReelDuration(recordedElapsedSec);
+                return;
+            }
+            $status.removeClass('alert-success').addClass('alert alert-danger').html(
+                'No se pudo leer la duración del preview. Si grabaste con la cámara, prueba subir un MP4 desde la galería.'
+            );
+        }, 5000);
         $(window).off('resize', onReelEditResize).on('resize', onReelEditResize);
+    }
+
+    function pickReelRecorderMime() {
+        var fallback = { mime: '', ext: 'webm' };
+        if (!window.MediaRecorder) return fallback;
+        var candidates = [
+            'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+            'video/mp4;codecs=avc1.4D401E,mp4a.40.2',
+            'video/mp4',
+            'video/webm;codecs=vp8,opus',
+            'video/webm;codecs=vp8',
+            'video/webm',
+            'video/webm;codecs=vp9,opus'
+        ];
+        for (var i = 0; i < candidates.length; i++) {
+            try {
+                if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(candidates[i])) {
+                    var m = candidates[i];
+                    return { mime: m, ext: (m.indexOf('mp4') >= 0) ? 'mp4' : 'webm' };
+                }
+            } catch (ePick) {}
+        }
+        return fallback;
+    }
+
+    function getRecordedVideoFilename() {
+        return 'reel-recorded.' + (recordedFileExt || 'webm');
+    }
+
+    function isValidReelDuration(d) {
+        return typeof d === 'number' && isFinite(d) && d > 0.05;
+    }
+
+    function forceApplyReelDuration(sec) {
+        if (!isValidReelDuration(sec)) return false;
+        videoDuration = sec;
+        totalTimeSpan.text(formatTime(videoDuration));
+        var fileSize = 0;
+        if (recordedBlob) {
+            fileSize = recordedBlob.size;
+        } else if (uploadedFile) {
+            fileSize = uploadedFile.size;
+        }
+        if (fileSizeSpan && fileSizeSpan.length) {
+            fileSizeSpan.text(formatFileSize(fileSize));
+        }
+        trimStartPercent = 0;
+        trimEndPercent = 100;
+        trimStartInput.val('0');
+        trimEndInput.val(Number(videoDuration).toFixed(3));
+        trimStartDisplay.text('0.0s');
+        trimEndDisplay.text(videoDuration.toFixed(1) + 's');
+        try {
+            if (previewVideo && isFinite(previewVideo.duration) && previewVideo.duration > 0) {
+                previewVideo.currentTime = 0;
+            }
+        } catch (eSeek) {}
+        if (reelPreviewFailTimer) {
+            clearTimeout(reelPreviewFailTimer);
+            reelPreviewFailTimer = null;
+        }
+        $status.removeClass('alert-danger').html('');
+        setTimeout(function () {
+            updateTimeline();
+            generateTimelineThumbs();
+            scheduleReelStageLayout();
+        }, 100);
+        return true;
+    }
+
+    function applyReelPreviewDuration() {
+        if (!previewVideo || !isValidReelDuration(previewVideo.duration)) {
+            return false;
+        }
+        return forceApplyReelDuration(previewVideo.duration);
+    }
+
+    /** Chrome/Android WebM: duration suele ser Infinity hasta hacer seek lejos. */
+    function tryFixWebmDuration() {
+        if (!previewVideo || reelPreviewSeekFixing || videoDuration > 0.05) return;
+        var d = previewVideo.duration;
+        if (!(d === Infinity || d === 0 || (typeof d === 'number' && !isFinite(d)))) {
+            return;
+        }
+        reelPreviewSeekFixing = true;
+        var finished = false;
+        function finishSeekFix() {
+            if (finished) return;
+            finished = true;
+            previewVideo.removeEventListener('timeupdate', onSeekProbe);
+            previewVideo.removeEventListener('seeked', onSeekProbe);
+            try {
+                previewVideo.currentTime = 0;
+            } catch (e0) {}
+            reelPreviewSeekFixing = false;
+            if (applyReelPreviewDuration()) return;
+            if (recordedElapsedSec > 0.05) {
+                forceApplyReelDuration(recordedElapsedSec);
+            }
+        }
+        function onSeekProbe() {
+            if (isValidReelDuration(previewVideo.duration)) {
+                finishSeekFix();
+            }
+        }
+        previewVideo.addEventListener('timeupdate', onSeekProbe);
+        previewVideo.addEventListener('seeked', onSeekProbe);
+        try {
+            previewVideo.currentTime = 1e101;
+        } catch (eSeekFar) {
+            finishSeekFix();
+            return;
+        }
+        setTimeout(finishSeekFix, 900);
     }
 
     function updateTimeline() {
@@ -1912,38 +2981,78 @@ $(function () {
     var currentFacingMode = 'user'; // 'user' = frontal, 'environment' = posterior
     var audioElement = null;
 
-    // Función para iniciar la cámara
-    function startCamera(facingMode) {
+    // Cámara: constraints simples (aspectRatio forzado hacía “correr” el encuadre en Android).
+    // El cover + espejo en el stage centran sin desplazar el <video>.
+    function startCamera(facingMode, allowFlipFallback) {
         if (mediaStream) {
             mediaStream.getTracks().forEach(function(track) {
                 track.stop();
             });
         }
-        
+        if (typeof allowFlipFallback === 'undefined') {
+            allowFlipFallback = true;
+        }
+        var stageEl = document.getElementById('reel_camera_stage');
+
+        function setMirror(on) {
+            if (!stageEl) return;
+            if (on) {
+                stageEl.classList.add('is-mirrored');
+            } else {
+                stageEl.classList.remove('is-mirrored');
+            }
+            if (cameraVideo) {
+                cameraVideo.classList.remove('reel-camera-mirror');
+                cameraVideo.style.transform = 'none';
+            }
+        }
+
+        function attachStream(stream) {
+            mediaStream = stream;
+            if ('srcObject' in cameraVideo) {
+                cameraVideo.srcObject = stream;
+            } else {
+                cameraVideo.src = window.URL.createObjectURL(stream);
+            }
+            setMirror(facingMode === 'user');
+            try {
+                cameraVideo.setAttribute('playsinline', 'playsinline');
+                cameraVideo.setAttribute('webkit-playsinline', 'webkit-playsinline');
+                cameraVideo.muted = true;
+            } catch (eAttr) {}
+            var playPromise = cameraVideo.play();
+            if (playPromise && typeof playPromise.catch === 'function') {
+                playPromise.catch(function () {});
+            }
+        }
+
+        if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
+            return;
+        }
+
+        // Sin aspectRatio ideal: en varios Android renegociaba el track y el preview “se iba” a un lado.
         var constraints = {
+            video: {
+                facingMode: { ideal: facingMode },
+                width: { ideal: 1280 },
+                height: { ideal: 720 }
+            },
+            audio: true
+        };
+        var simple = {
             video: { facingMode: facingMode },
             audio: true
         };
-        
-        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-            navigator.mediaDevices.getUserMedia(constraints).then(function (stream) {
-                mediaStream = stream;
-                if ('srcObject' in cameraVideo) {
-                    cameraVideo.srcObject = stream;
-                } else {
-                    cameraVideo.src = window.URL.createObjectURL(stream);
-                }
-                cameraVideo.play();
-            }).catch(function (err) {
-                console.log('No se pudo acceder a la cámara:', err);
-                // Intentar con la otra cámara si falla
-                if (facingMode === 'user') {
-                    startCamera('environment');
-                } else {
-                    startCamera('user');
-                }
-            });
-        }
+
+        navigator.mediaDevices.getUserMedia(constraints).then(attachStream).catch(function () {
+            return navigator.mediaDevices.getUserMedia(simple).then(attachStream);
+        }).catch(function (err) {
+            console.log('No se pudo acceder a la cámara:', err);
+            if (allowFlipFallback && facingMode === 'user') {
+                currentFacingMode = 'environment';
+                startCamera('environment', false);
+            }
+        });
     }
 
     // Iniciar cámara automáticamente cuando se muestra el paso 1
@@ -1977,28 +3086,61 @@ $(function () {
         }
     });
 
-    // Grabar
+    // Grabar (mime negociado: mp4/vp8 preferidos en Android WebView)
     startBtn.on('click', function () {
         if (!mediaStream || !window.MediaRecorder) {
+            $status.removeClass('alert-success').addClass('alert alert-danger').html(
+                'Este dispositivo no permite grabar video aquí. Sube un MP4 desde la galería.'
+            );
             return;
         }
         recordedChunks = [];
         recordedBlob   = null;
         uploadedFile   = null;
+        videoDuration  = 0;
+        recordedElapsedSec = 0;
+        recordStartedAt = 0;
         disableGoToEdit();
 
-        mediaRecorder = new MediaRecorder(mediaStream, { mimeType: 'video/webm;codecs=vp9,opus' });
+        var picked = pickReelRecorderMime();
+        recordedMimeType = picked.mime || 'video/webm';
+        recordedFileExt = picked.ext || 'webm';
+        try {
+            mediaRecorder = picked.mime
+                ? new MediaRecorder(mediaStream, { mimeType: picked.mime })
+                : new MediaRecorder(mediaStream);
+            if (mediaRecorder.mimeType) {
+                recordedMimeType = mediaRecorder.mimeType;
+                recordedFileExt = recordedMimeType.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+            }
+        } catch (eRec) {
+            try {
+                mediaRecorder = new MediaRecorder(mediaStream);
+                recordedMimeType = mediaRecorder.mimeType || 'video/webm';
+                recordedFileExt = recordedMimeType.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+            } catch (eRec2) {
+                $status.removeClass('alert-success').addClass('alert alert-danger').html(
+                    'No se pudo iniciar la grabación. Prueba subir un MP4 desde la galería.'
+                );
+                return;
+            }
+        }
         mediaRecorder.ondataavailable = function (e) {
             if (e.data && e.data.size > 0) {
                 recordedChunks.push(e.data);
             }
         };
         mediaRecorder.onstop = function () {
-            recordedBlob = new Blob(recordedChunks, { type: 'video/webm' });
+            if (recordStartedAt > 0) {
+                recordedElapsedSec = Math.max(0.5, (Date.now() - recordStartedAt) / 1000);
+            }
+            var blobType = recordedMimeType || (recordedChunks[0] && recordedChunks[0].type) || 'video/webm';
+            recordedBlob = new Blob(recordedChunks, { type: blobType });
             var url = URL.createObjectURL(recordedBlob);
             previewVideo.src = url;
-            previewVideo.load();
-            // Detener la cámara
+            try {
+                previewVideo.load();
+            } catch (eLoadRec) {}
             if (mediaStream) {
                 mediaStream.getTracks().forEach(function(track) {
                     track.stop();
@@ -2007,7 +3149,21 @@ $(function () {
             enableGoToEdit();
             goToEdit();
         };
-        mediaRecorder.start();
+        try {
+            recordStartedAt = Date.now();
+            mediaRecorder.start(1000);
+        } catch (eStart) {
+            try {
+                recordStartedAt = Date.now();
+                mediaRecorder.start();
+            } catch (eStart2) {
+                recordStartedAt = 0;
+                $status.removeClass('alert-success').addClass('alert alert-danger').html(
+                    'No se pudo grabar. Prueba subir un MP4 desde la galería.'
+                );
+                return;
+            }
+        }
         startBtn.hide();
         stopBtn.show();
     });
@@ -2025,6 +3181,11 @@ $(function () {
         if (e.target.files && e.target.files[0]) {
             uploadedFile = e.target.files[0];
             recordedBlob = null;
+            recordedElapsedSec = 0;
+            recordStartedAt = 0;
+            recordedMimeType = uploadedFile.type || '';
+            recordedFileExt = ((uploadedFile.name || '').split('.').pop() || 'mp4').toLowerCase();
+            videoDuration = 0;
             // Detener la cámara
             if (mediaStream) {
                 mediaStream.getTracks().forEach(function(track) {
@@ -2042,7 +3203,18 @@ $(function () {
 
     function resetEditorToCamera() {
         recordedBlob = null;
+        recordedMimeType = '';
+        recordedFileExt = 'webm';
+        recordedElapsedSec = 0;
+        recordStartedAt = 0;
         uploadedFile = null;
+        videoDuration = 0;
+        reelPreviewMetaRetry = 0;
+        reelPreviewSeekFixing = false;
+        if (reelPreviewFailTimer) {
+            clearTimeout(reelPreviewFailTimer);
+            reelPreviewFailTimer = null;
+        }
         previewVideo.pause();
         previewVideo.removeAttribute('src');
         previewVideo.load();
@@ -2064,7 +3236,8 @@ $(function () {
         }
         $('#reel_texts_json').val('');
         if (textCtx) {
-            textCtx.clearRect(0, 0, textCanvas.width, textCanvas.height);
+            var clrSz = reelTextCanvasCssSize();
+            textCtx.clearRect(0, 0, clrSz.w || textCanvas.width, clrSz.h || textCanvas.height);
         }
         if (textDragArea) {
             textDragArea.style.pointerEvents = 'none';
@@ -2095,7 +3268,10 @@ $(function () {
             } catch (e) {}
         }
         $(window).off('resize', onReelEditResize);
-        $step2.hide();
+        reelLibraryAudioBlob = null;
+        clearSelectedSoundLabel();
+        hideReelSoundLoading();
+        $step2.removeClass('reel-step2-visible');
         $step1.show();
         if (!mediaStream) {
             startCamera(currentFacingMode);
@@ -2142,7 +3318,7 @@ $(function () {
         var formData = new FormData($form[0]);
         if (recordedBlob) {
             formData.delete('postVideo');
-            formData.append('postVideo', recordedBlob, 'reel-recorded.webm');
+            formData.append('postVideo', recordedBlob, getRecordedVideoFilename());
         } else if (uploadedFile) {
             formData.delete('postVideo');
             formData.append('postVideo', uploadedFile, uploadedFile.name);
@@ -2193,29 +3369,99 @@ $(function () {
                     }
                 }
             }
-            if (data.status == 200 && data.url) {
-                // Descargar como blob para forzar download en navegadores móviles/desktop.
-                fetch(data.url, { credentials: 'same-origin' }).then(function(resp) {
-                    if (!resp.ok) throw new Error('No se pudo obtener el archivo generado.');
-                    return resp.blob();
-                }).then(function(blob) {
-                    var blobUrl = window.URL.createObjectURL(blob);
-                    var link = document.createElement('a');
-                    link.href = blobUrl;
-                    link.download = data.filename || 'reel-preview.mp4';
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
-                    setTimeout(function() {
-                        window.URL.revokeObjectURL(blobUrl);
-                    }, 1500);
-                    $status.removeClass('alert-danger').addClass('alert alert-success').html('Video generado. Descarga iniciada.');
-                }).catch(function(err) {
-                    // Fallback final: navegación directa al archivo.
-                    window.location.href = data.url;
-                    $status.removeClass('alert-success').addClass('alert alert-danger').html('No se pudo forzar la descarga automática, abriendo archivo directo...');
-                    console.log(err);
-                });
+            if (data.status == 200 && (data.download_url || data.url)) {
+                var filename = data.filename || 'zuitch-reel-preview.mp4';
+                var attachmentUrl = data.download_url || '';
+                var mediaUrl = data.url || '';
+                var saveUrl = attachmentUrl || mediaUrl;
+                function reelIsAndroidWebview() {
+                    try {
+                        if (window.__woReelsAndroidWebview || window.__ZUITCH_ANDROID_WEBVIEW || window.ZuitchAppBridge) return true;
+                        var ua = navigator.userAgent || '';
+                        return /Android/i.test(ua) && /\bwv\b/i.test(ua);
+                    } catch (eD) { return false; }
+                }
+                function reelOpenViaBridge(url) {
+                    try {
+                        var b = window.ZuitchAppBridge;
+                        if (!b) return false;
+                        if (typeof b.openUrl === 'function') { b.openUrl(url); return true; }
+                        if (typeof b.openExternal === 'function') { b.openExternal(url); return true; }
+                        if (typeof b.openExternalUrl === 'function') { b.openExternalUrl(url); return true; }
+                        if (typeof b.downloadUrl === 'function') { b.downloadUrl(url); return true; }
+                        if (typeof b.downloadFile === 'function') { b.downloadFile(url, filename); return true; }
+                    } catch (eB) {}
+                    return false;
+                }
+                function reelOpenViaIframe(url) {
+                    try {
+                        var iframe = document.createElement('iframe');
+                        iframe.setAttribute('aria-hidden', 'true');
+                        iframe.style.cssText = 'display:none;width:0;height:0;border:0;position:absolute;left:-9999px;';
+                        iframe.src = url;
+                        document.body.appendChild(iframe);
+                        setTimeout(function () {
+                            try { if (iframe.parentNode) iframe.parentNode.removeChild(iframe); } catch (eRm) {}
+                        }, 60000);
+                        return true;
+                    } catch (eI) { return false; }
+                }
+                function reelAbsUrl(url) {
+                    try {
+                        if (!url) return '';
+                        if (/^https?:\/\//i.test(url)) return url;
+                        var a = document.createElement('a');
+                        a.href = url;
+                        return a.href || url;
+                    } catch (eA) { return url; }
+                }
+                function reelWithMp4Path(url, name) {
+                    try {
+                        if (!url || !name) return url;
+                        var safe = String(name).replace(/[^a-zA-Z0-9._-]+/g, '-');
+                        if (!/\.mp4$/i.test(safe)) safe += '.mp4';
+                        /* Si la URL es .../requests.php?... insertar /nombre.mp4 (Android nombra por el path). */
+                        if (/\/requests\.php\?/i.test(url)) {
+                            return url.replace(/\/requests\.php\?/i, '/requests.php/' + encodeURIComponent(safe) + '?');
+                        }
+                        return url;
+                    } catch (eN) { return url; }
+                }
+                saveUrl = reelWithMp4Path(reelAbsUrl(saveUrl), filename);
+                /* Android WebView: mismo flujo que ZuitchDownloadReel (bridge/iframe). a[download] solo muestra "Downloading file…". */
+                if (reelIsAndroidWebview()) {
+                    var opened = reelOpenViaBridge(saveUrl) || reelOpenViaIframe(saveUrl);
+                    if (opened) {
+                        $status.removeClass('alert-danger').addClass('alert alert-success').html('Descarga iniciada en la app. Revisa Descargas o notificaciones.');
+                    } else {
+                        $status.removeClass('alert-success').addClass('alert alert-danger').html('El WebView no pudo guardar el archivo. Abre el enlace en Chrome o publica el reel y descárgalo desde ahí.');
+                        try { window.open(saveUrl, '_blank'); } catch (eO) {}
+                    }
+                } else {
+                    var preferShare = false;
+                    try {
+                        preferShare = !!(navigator.canShare && navigator.canShare({
+                            files: [new File([new Blob(['x'], { type: 'video/mp4' })], 't.mp4', { type: 'video/mp4' })]
+                        }));
+                    } catch (eCan) { preferShare = false; }
+                    if (preferShare) {
+                        fetch(saveUrl, { credentials: 'same-origin' }).then(function (resp) {
+                            if (!resp.ok) throw new Error('fetch_failed');
+                            return resp.blob();
+                        }).then(function (blob) {
+                            var file = new File([blob], filename, { type: 'video/mp4' });
+                            return navigator.share({ files: [file], title: filename });
+                        }).then(function () {
+                            $status.removeClass('alert-danger').addClass('alert alert-success').html('Video listo. En el menú elige Guardar / Descargas.');
+                        }).catch(function () {
+                            window.location.href = saveUrl;
+                            $status.removeClass('alert-danger').addClass('alert alert-success').html('Abriendo descarga…');
+                        });
+                    } else {
+                        window.location.href = saveUrl;
+                        $status.removeClass('alert-danger').addClass('alert alert-success').html('Video generado. Revisa Descargas.');
+                    }
+                }
             } else {
                 var errMsg = (data.errors || '<?php echo $wo['lang']['error_please_try_again']; ?>');
                 if (data && data.debug && data.debug.stage) {
@@ -2358,21 +3604,502 @@ $(function () {
     }
 
     function reelCanResumeAudioEditor() {
-        return reelHasAudioFileInForm() && !!audioElement;
+        return !!audioElement;
     }
 
-    /** Clic en icono música: si ya hay audio, reabre el panel conservando edición; si no, el label abre el selector de archivo. */
-    $('#reel_audio_toolbar_label').on('click', function (e) {
-        if (!reelCanResumeAudioEditor()) {
+    var reelAudioFromLibrary = false;
+    var reelSelectedSoundMeta = { title: '', author: '' };
+    var reelLibraryAudioBlob = null;
+    var reelSoundLoadGen = 0;
+    var reelSoundLoadInFlight = false;
+    var reelSoundPrepareXhr = null;
+
+    function beginReelSoundLoad() {
+        reelSoundLoadGen += 1;
+        reelSoundLoadInFlight = true;
+        if (reelSoundPrepareXhr && typeof reelSoundPrepareXhr.abort === 'function') {
+            try { reelSoundPrepareXhr.abort(); } catch (eAbort) {}
+        }
+        reelSoundPrepareXhr = null;
+        return reelSoundLoadGen;
+    }
+    function isReelSoundLoadCurrent(gen) {
+        return gen === reelSoundLoadGen;
+    }
+    function endReelSoundLoad(gen) {
+        if (gen === reelSoundLoadGen) {
+            reelSoundLoadInFlight = false;
+        }
+    }
+    function invalidateReelSoundLoads() {
+        reelSoundLoadGen += 1;
+        reelSoundLoadInFlight = false;
+        if (reelSoundPrepareXhr && typeof reelSoundPrepareXhr.abort === 'function') {
+            try { reelSoundPrepareXhr.abort(); } catch (eAbort2) {}
+        }
+        reelSoundPrepareXhr = null;
+    }
+
+    var reelSoundFakeProgressTimer = null;
+    var reelSoundFakeProgressVal = 0;
+
+    function stopReelSoundFakeProgress() {
+        if (reelSoundFakeProgressTimer) {
+            clearInterval(reelSoundFakeProgressTimer);
+            reelSoundFakeProgressTimer = null;
+        }
+    }
+    function startReelSoundFakeProgress(fromPct, toPct) {
+        stopReelSoundFakeProgress();
+        var from = typeof fromPct === 'number' ? fromPct : 5;
+        var to = typeof toPct === 'number' ? toPct : 88;
+        reelSoundFakeProgressVal = from;
+        setReelSoundLoadingProgress(from);
+        reelSoundFakeProgressTimer = setInterval(function () {
+            if (reelSoundFakeProgressVal >= to) return;
+            reelSoundFakeProgressVal += Math.max(0.4, (to - reelSoundFakeProgressVal) * 0.045);
+            if (reelSoundFakeProgressVal > to) reelSoundFakeProgressVal = to;
+            setReelSoundLoadingProgress(reelSoundFakeProgressVal);
+        }, 180);
+    }
+    function ensureReelSoundLoadingOverlay() {
+        var overlay = document.getElementById('reel_sound_loading_overlay');
+        if (!overlay) return null;
+        // Sacarlo al body para que ningún overflow/transform del editor lo tape en Android.
+        if (overlay.parentNode !== document.body) {
+            document.body.appendChild(overlay);
+        }
+        return overlay;
+    }
+    function showReelSoundLoading(msg, sub, opts) {
+        var overlay = ensureReelSoundLoadingOverlay();
+        var text = document.getElementById('reel_sound_loading_text');
+        var subEl = document.getElementById('reel_sound_loading_sub');
+        if (text) text.textContent = msg || 'Cargando canción…';
+        if (subEl) subEl.textContent = sub || 'Un momento…';
+        if (overlay) {
+            overlay.classList.add('is-visible');
+            overlay.setAttribute('aria-hidden', 'false');
+        }
+        var mode = opts && opts.progressMode ? opts.progressMode : 'fake';
+        if (mode === 'real') {
+            stopReelSoundFakeProgress();
+            setReelSoundLoadingProgress(typeof opts.pct === 'number' ? opts.pct : 0);
+        } else if (mode === 'hold') {
+            /* keep current percent */
+        } else {
+            startReelSoundFakeProgress(opts && typeof opts.from === 'number' ? opts.from : 8, opts && typeof opts.to === 'number' ? opts.to : 90);
+        }
+    }
+    function setReelSoundLoadingProgress(pct) {
+        var bar = document.getElementById('reel_sound_loading_bar');
+        var pctEl = document.getElementById('reel_sound_loading_pct');
+        if (!bar) return;
+        if (pct === null || typeof pct === 'undefined' || isNaN(pct)) {
+            bar.style.width = '8%';
+            if (pctEl) pctEl.textContent = '0%';
             return;
         }
-        e.preventDefault();
-        e.stopImmediatePropagation();
+        var n = Math.max(0, Math.min(100, Math.round(pct)));
+        bar.style.width = n + '%';
+        if (pctEl) pctEl.textContent = n + '%';
+    }
+    function hideReelSoundLoading() {
+        stopReelSoundFakeProgress();
+        var overlay = document.getElementById('reel_sound_loading_overlay');
+        if (overlay) {
+            overlay.classList.remove('is-visible');
+            overlay.setAttribute('aria-hidden', 'true');
+        }
+        setReelSoundLoadingProgress(0);
+    }
+    function setSelectedSoundLabel(title, author) {
+        reelSelectedSoundMeta.title = title || '';
+        reelSelectedSoundMeta.author = author || '';
+        var btn = document.getElementById('reel_selected_sound');
+        var text = document.getElementById('reel_selected_sound_text');
+        if (!btn || !text) return;
+        var label = reelSelectedSoundMeta.title || 'Audio';
+        if (reelSelectedSoundMeta.author) {
+            label += ' · ' + reelSelectedSoundMeta.author;
+        }
+        text.textContent = label;
+        btn.classList.add('is-visible');
+        btn.setAttribute('aria-hidden', 'false');
+    }
+    function clearSelectedSoundLabel() {
+        reelSelectedSoundMeta = { title: '', author: '' };
+        var btn = document.getElementById('reel_selected_sound');
+        var text = document.getElementById('reel_selected_sound_text');
+        if (text) text.textContent = '';
+        if (btn) {
+            btn.classList.remove('is-visible');
+            btn.setAttribute('aria-hidden', 'true');
+        }
+    }
+
+    function openReelSoundPicker() {
+        var panel = document.getElementById('reel_sound_picker');
+        if (!panel) return;
+        // No apagar el overlay si hay una canción cargando (evita el parpadeo al tocar música).
+        if (!reelSoundLoadInFlight) {
+            hideReelSoundLoading();
+        }
+        panel.classList.add('reel-sound-picker-open');
+        panel.setAttribute('aria-hidden', 'false');
+        if (!reelSoundLoadInFlight) {
+            loadSavedReelSounds();
+        }
+        var q = document.getElementById('reel_sound_q');
+        if (q && !reelSoundLoadInFlight) {
+            setTimeout(function () { q.focus(); }, 50);
+        }
+    }
+    function closeReelSoundPicker() {
+        var panel = document.getElementById('reel_sound_picker');
+        if (!panel) return;
+        if (reelSoundLoadInFlight) {
+            showReelSoundLoading('Cargando canción…', 'Espera a que termine la descarga', { progressMode: 'hold' });
+            return;
+        }
+        hideReelSoundLoading();
+        panel.classList.remove('reel-sound-picker-open');
+        panel.setAttribute('aria-hidden', 'true');
+    }
+    function reelSoundRow(title, author, extra, thumb) {
+        var row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'reel-sound-row';
+        if (thumb) {
+            var thumbWrap = document.createElement('span');
+            thumbWrap.className = 'reel-sound-row-thumb';
+            var img = document.createElement('img');
+            img.src = thumb;
+            img.alt = '';
+            img.loading = 'lazy';
+            img.referrerPolicy = 'no-referrer';
+            img.onerror = function () {
+                thumbWrap.style.display = 'none';
+            };
+            thumbWrap.appendChild(img);
+            row.appendChild(thumbWrap);
+        }
+        var text = document.createElement('span');
+        text.style.flex = '1';
+        text.style.minWidth = '0';
+        var strong = document.createElement('strong');
+        strong.textContent = title || 'Audio';
+        var em = document.createElement('em');
+        em.textContent = author || '';
+        text.appendChild(strong);
+        text.appendChild(em);
+        var use = document.createElement('span');
+        use.className = 'reel-sound-row-use';
+        use.textContent = extra || 'Usar';
+        row.appendChild(text);
+        row.appendChild(use);
+        return row;
+    }
+    function reelSoundFileUrl(soundId) {
+        return Wo_Ajax_Requests_File() + '?f=reel_audio&s=file&id=' + encodeURIComponent(String(soundId));
+    }
+    function fetchReelSoundBlob(url, onProgress) {
+        return fetch(url, {
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        }).then(function (res) {
+            var ctype = (res.headers.get('Content-Type') || '').toLowerCase();
+            if (!res.ok) throw new Error('audio');
+            if (ctype.indexOf('audio/') !== 0 && ctype.indexOf('application/octet-stream') !== 0) {
+                throw new Error('not-audio');
+            }
+            var total = parseInt(res.headers.get('Content-Length') || '0', 10);
+            if (!res.body || !res.body.getReader || !total) {
+                return res.blob();
+            }
+            var reader = res.body.getReader();
+            var received = 0;
+            var chunks = [];
+            function pump() {
+                return reader.read().then(function (result) {
+                    if (result.done) {
+                        return new Blob(chunks, { type: 'audio/mpeg' });
+                    }
+                    chunks.push(result.value);
+                    received += result.value.byteLength || result.value.length || 0;
+                    if (typeof onProgress === 'function' && total > 0) {
+                        onProgress(Math.min(99, (received / total) * 100));
+                    }
+                    return pump();
+                });
+            }
+            return pump();
+        });
+    }
+    function applyReelLibraryAudio(blobOrFile, soundId, title, author, loadGen) {
+        var gen = (typeof loadGen === 'number') ? loadGen : reelSoundLoadGen;
+        if (!isReelSoundLoadCurrent(gen)) {
+            return;
+        }
+        var safeTitle = (title || 'audio').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'audio';
+        var file = blobOrFile instanceof File
+            ? blobOrFile
+            : new File([blobOrFile], safeTitle + '.mp3', { type: (blobOrFile && blobOrFile.type) || 'audio/mpeg' });
+        reelAudioFromLibrary = true;
+        reelLibraryAudioBlob = file;
+        $('#reel_sound_id').val(soundId > 0 ? String(soundId) : '0');
+        setSelectedSoundLabel(title || safeTitle, author || '');
+        try {
+            var dt = new DataTransfer();
+            dt.items.add(file);
+            audioInput[0].files = dt.files;
+        } catch (err) {}
+        setTimeout(function () {
+            reelAudioFromLibrary = false;
+        }, 80);
+        showReelSoundLoading('Cargando canción…', 'Preparando el recorte', { progressMode: 'real', pct: 96 });
+        if (audioElement) {
+            audioElement.pause();
+            try {
+                if (audioElement.src && audioElement.src.indexOf('blob:') === 0) {
+                    URL.revokeObjectURL(audioElement.src);
+                }
+            } catch (rev) {}
+            audioElement = null;
+        }
+        reelMusicVol = parseInt($('#reel_audio_music_slider').val(), 10) / 100;
+        reelVideoVol = parseInt($('#reel_audio_video_slider').val(), 10) / 100;
+        var audioUrl = URL.createObjectURL(file);
+        audioElement = new Audio(audioUrl);
+        audioElement.loop = true;
+        audioElement.muted = isMuted;
+        applyReelVolumeSlidersToPlayers();
+        syncAudioWithVideo(true);
+        var reader = new FileReader();
+        reader.onload = function (ev) {
+            if (!isReelSoundLoadCurrent(gen)) {
+                return;
+            }
+            if (ev.target && ev.target.result) {
+                setReelSoundLoadingProgress(99);
+                decodeReelAudioArrayBuffer(ev.target.result, function () {
+                    if (!isReelSoundLoadCurrent(gen)) {
+                        return;
+                    }
+                    setReelSoundLoadingProgress(100);
+                    endReelSoundLoad(gen);
+                    openReelAudioPanel();
+                }, gen);
+            } else {
+                endReelSoundLoad(gen);
+                hideReelSoundLoading();
+                $('#reel_sound_status').text('No se pudo aplicar ese audio.');
+            }
+        };
+        reader.onerror = function () {
+            if (!isReelSoundLoadCurrent(gen)) return;
+            endReelSoundLoad(gen);
+            hideReelSoundLoading();
+            $('#reel_sound_status').text('No se pudo aplicar ese audio.');
+        };
+        reader.readAsArrayBuffer(file);
+    }
+    function useReelSoundUrl(url, title, soundId, author, loadGen) {
+        var gen = (typeof loadGen === 'number') ? loadGen : beginReelSoundLoad();
+        var sid = parseInt(soundId, 10) || 0;
+        var fetchUrl = sid > 0 ? reelSoundFileUrl(sid) : url;
+        if (!fetchUrl) {
+            endReelSoundLoad(gen);
+            hideReelSoundLoading();
+            $('#reel_sound_status').text('No se pudo usar ese audio.');
+            return;
+        }
+        showReelSoundLoading('Cargando canción…', 'Descargando el audio', { progressMode: 'real', pct: Math.max(reelSoundFakeProgressVal || 10, 12) });
+        fetchReelSoundBlob(fetchUrl, function (pct) {
+            if (!isReelSoundLoadCurrent(gen)) return;
+            var mapped = 12 + (Math.max(0, Math.min(100, pct)) * 0.8);
+            showReelSoundLoading('Cargando canción…', 'Descargando el audio (' + Math.round(mapped) + '%)', { progressMode: 'real', pct: mapped });
+        }).then(function (blob) {
+            if (!isReelSoundLoadCurrent(gen)) {
+                return;
+            }
+            showReelSoundLoading('Cargando canción…', 'Preparando el recorte', { progressMode: 'real', pct: 92 });
+            applyReelLibraryAudio(blob, sid, title, author, gen);
+        }).catch(function () {
+            if (!isReelSoundLoadCurrent(gen)) return;
+            endReelSoundLoad(gen);
+            hideReelSoundLoading();
+            $('#reel_sound_status').text('No se pudo usar ese audio.');
+            var panel = document.getElementById('reel_sound_picker');
+            if (panel && !panel.classList.contains('reel-sound-picker-open')) {
+                openReelSoundPicker();
+            }
+        });
+    }
+    function loadSavedReelSounds() {
+        var box = document.getElementById('reel_sound_saved');
+        if (!box) return;
+        box.innerHTML = '';
+        $.getJSON(Wo_Ajax_Requests_File() + '?f=reel_audio&s=saved', function (data) {
+            if (!data || data.status !== 200 || !data.results || !data.results.length) return;
+            var h = document.createElement('h4');
+            h.textContent = 'Audios ya guardados';
+            box.appendChild(h);
+            data.results.forEach(function (item) {
+                var row = reelSoundRow(item.title, item.author, 'Usar');
+                row.addEventListener('click', function () {
+                    var gen = beginReelSoundLoad();
+                    showReelSoundLoading('Cargando canción…', 'Usando audio guardado', { progressMode: 'fake', from: 15, to: 70 });
+                    useReelSoundUrl(item.url, item.title, item.id, item.author || '', gen);
+                });
+                box.appendChild(row);
+            });
+        });
+    }
+    function pickReelSearchResult(item) {
+        $('#reel_sound_status').text('');
+        var sid = parseInt(item.sound_id, 10) || 0;
+        var gen = beginReelSoundLoad();
+        // Mostrar loading YA (antes de logs/red) con % visible.
+        if (sid > 0 || item.ready) {
+            showReelSoundLoading('Cargando canción…', 'Usando audio guardado', { progressMode: 'fake', from: 15, to: 70 });
+        } else {
+            showReelSoundLoading('Cargando canción…', 'Preparando el audio…', { progressMode: 'fake', from: 5, to: 88 });
+        }
+        // Ya está en BD + disco: no llamar prepare (evita el falso “No se pudo preparar”).
+        if (sid > 0 || item.ready) {
+            useReelSoundUrl(item.url || '', item.title, sid, item.author || '', gen);
+            return;
+        }
+        reelSoundPrepareXhr = $.ajax({
+            url: Wo_Ajax_Requests_File() + '?f=reel_audio&s=prepare',
+            type: 'POST',
+            dataType: 'json',
+            timeout: 120000,
+            data: {
+                key: item.key,
+                title: item.title,
+                author: item.author,
+                hash_id: $('input[name=hash_id]').val()
+            }
+        }).done(function (res) {
+            if (!isReelSoundLoadCurrent(gen)) {
+                return;
+            }
+            if (!res || res.status !== 200) {
+                endReelSoundLoad(gen);
+                hideReelSoundLoading();
+                var prepErr = (res && res.error) ? res.error : 'No se pudo preparar el audio.';
+                $('#reel_sound_status').text(prepErr);
+                showReelSoundLoading('No se pudo cargar', prepErr);
+                setTimeout(function () {
+                    if (!reelSoundLoadInFlight) hideReelSoundLoading();
+                }, 1800);
+                return;
+            }
+            useReelSoundUrl(res.url, res.title || item.title, res.sound_id, res.author || item.author || '', gen);
+        }).fail(function (xhr) {
+            if (!isReelSoundLoadCurrent(gen)) return;
+            if (xhr && xhr.statusText === 'abort') return;
+            endReelSoundLoad(gen);
+            hideReelSoundLoading();
+            var msg = 'No se pudo preparar el audio.';
+            try {
+                var parsed = xhr && xhr.responseText ? JSON.parse(xhr.responseText) : null;
+                if (parsed && parsed.error) msg = parsed.error;
+                else if (xhr && xhr.statusText === 'timeout') msg = 'La descarga tardó demasiado. Prueba de nuevo.';
+                else if (xhr && xhr.status === 0) msg = 'Sin conexión al preparar el audio.';
+            } catch (eParse) {}
+            $('#reel_sound_status').text(msg);
+        });
+    }
+    function runReelSoundSearch() {
+        var q = ($('#reel_sound_q').val() || '').trim();
+        var box = document.getElementById('reel_sound_results');
+        if (!box) return;
+        if (!q) {
+            $('#reel_sound_status').text('Escribe qué quieres buscar.');
+            return;
+        }
+        $('#reel_sound_status').text('Buscando…');
+        box.innerHTML = '';
+        $.getJSON(Wo_Ajax_Requests_File() + '?f=reel_audio&s=search&q=' + encodeURIComponent(q), function (data) {
+            if (!data || data.status !== 200) {
+                $('#reel_sound_status').text((data && data.error) ? data.error : 'No se pudo buscar. Puedes cargar un audio.');
+                return;
+            }
+            var list = data.results || [];
+            if (!list.length) {
+                $('#reel_sound_status').text('Sin resultados. Puedes cargar un audio.');
+                return;
+            }
+            $('#reel_sound_status').text('');
+            list.forEach(function (item) {
+                if (item.seconds && item.seconds > 600) return;
+                var label = (item.ready || (parseInt(item.sound_id, 10) > 0))
+                    ? 'Guardado'
+                    : (item.duration || 'Usar');
+                var row = reelSoundRow(item.title, item.author, label, item.thumb || '');
+                row.addEventListener('click', function () {
+                    pickReelSearchResult(item);
+                });
+                box.appendChild(row);
+            });
+        }).fail(function () {
+            $('#reel_sound_status').text('No se pudo buscar. Puedes cargar un audio.');
+        });
+    }
+    $('#reel_sound_picker_close').on('click', function () { closeReelSoundPicker(); });
+    $('#reel_sound_upload_btn').on('click', function () {
+        if (!audioInput[0]) return;
+        showReelSoundLoading('Cargando audio…', 'Elige un archivo de tu equipo');
+        setReelSoundLoadingProgress(null);
+        var uploadPending = true;
+        var onWinFocus = function () {
+            setTimeout(function () {
+                window.removeEventListener('focus', onWinFocus);
+                if (uploadPending && !reelHasAudioFileInForm()) {
+                    hideReelSoundLoading();
+                }
+            }, 350);
+        };
+        window.addEventListener('focus', onWinFocus);
+        audioInput.one('change.reelSoundUpload', function () {
+            uploadPending = false;
+        });
+        audioInput[0].click();
+    });
+    function reopenReelAudioFromCurrent() {
+        if (reelSoundLoadInFlight) {
+            // No llamar openReelSoundPicker aquí: apagaba el loading y parecía que no cargaba.
+            var picker = document.getElementById('reel_sound_picker');
+            if (picker && !picker.classList.contains('reel-sound-picker-open')) {
+                picker.classList.add('reel-sound-picker-open');
+                picker.setAttribute('aria-hidden', 'false');
+            }
+            showReelSoundLoading('Cargando canción…', 'Espera a que termine la descarga', { progressMode: 'hold' });
+            return;
+        }
+        if (!reelCanResumeAudioEditor()) {
+            openReelSoundPicker();
+            return;
+        }
         if (reelAudioPeaks && reelAudioPeaks.length && reelAudioFileDurationSec > 0) {
             openReelAudioPanel();
-            return false;
+            return;
         }
-        var f = audioInput[0].files[0];
+        if (reelAudioArrayBuffer) {
+            decodeReelAudioArrayBuffer(reelAudioArrayBuffer, function () {
+                openReelAudioPanel();
+            });
+            return;
+        }
+        var f = (audioInput[0] && audioInput[0].files && audioInput[0].files[0]) || reelLibraryAudioBlob;
+        if (!f) {
+            openReelSoundPicker();
+            return;
+        }
         var reader = new FileReader();
         reader.onload = function (ev) {
             if (ev.target && ev.target.result) {
@@ -2382,16 +4109,55 @@ $(function () {
             }
         };
         reader.readAsArrayBuffer(f);
+    }
+    $('#reel_selected_sound').on('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        reopenReelAudioFromCurrent();
+    });
+    $('#reel_sound_search_btn').on('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        runReelSoundSearch();
+    });
+    $('#reel_sound_q').on('keydown', function (e) {
+        if (e.key === 'Enter' || e.keyCode === 13) {
+            e.preventDefault();
+            e.stopPropagation();
+            runReelSoundSearch();
+            return false;
+        }
+    });
+
+    /** Clic en icono música: reabre el ajuste o abre buscar / cargar. */
+    $('#reel_audio_toolbar_label').on('click', function (e) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        reopenReelAudioFromCurrent();
         return false;
     });
+    var prefillNode = document.getElementById('reel_prefill_sound');
+    if (prefillNode) {
+        try {
+            var prefillSound = JSON.parse(prefillNode.textContent || '{}');
+            if (prefillSound && prefillSound.url && prefillSound.id) {
+                openReelSoundPicker();
+                useReelSoundUrl(prefillSound.url, prefillSound.title, prefillSound.id, prefillSound.author || '');
+            }
+        } catch (prefillErr) {}
+    }
 
     $('#reel_audio_replace_btn').on('click', function (e) {
         e.preventDefault();
         e.stopPropagation();
-        if (audioReplaceInput.length) {
-            audioReplaceInput.val('');
-            audioReplaceInput[0].click();
-        }
+        // Invalidar cargas en curso para que no reabran el panel con el audio anterior.
+        invalidateReelSoundLoads();
+        hideReelSoundLoading();
+        closeReelAudioPanel();
+        // Diferir el picker: en Android el mismo toque puede “atravesar” al cerrar el panel.
+        setTimeout(function () {
+            openReelSoundPicker();
+        }, 120);
     });
 
     audioReplaceInput.on('change', function (e) {
@@ -2410,9 +4176,23 @@ $(function () {
 
     // Manejo del input de audio (panel onda + recorte + volúmenes)
     audioInput.on('change', function(e) {
+        var fromLibrary = reelAudioFromLibrary;
+        if (!fromLibrary) {
+            $('#reel_sound_id').val('0');
+            reelLibraryAudioBlob = null;
+        }
+        reelAudioFromLibrary = false;
         if (e.target.files && e.target.files[0]) {
             var fileName = e.target.files[0].name;
             var audioFile = e.target.files[0];
+            if (fromLibrary) {
+                // Librería ya se aplica en applyReelLibraryAudio (sin depender del change).
+                return;
+            }
+            var bare = fileName.replace(/\.[^.]+$/, '');
+            setSelectedSoundLabel(bare || fileName, '');
+            showReelSoundLoading('Aplicando audio…', 'Leyendo el archivo');
+            setReelSoundLoadingProgress(null);
             if (audioElement) {
                 audioElement.pause();
                 try {
@@ -2433,16 +4213,26 @@ $(function () {
             var reader = new FileReader();
             reader.onload = function (ev) {
                 if (ev.target && ev.target.result) {
+                    showReelSoundLoading('Aplicando audio…', 'Preparando el recorte');
+                    setReelSoundLoadingProgress(100);
                     decodeReelAudioArrayBuffer(ev.target.result, function () {
                         openReelAudioPanel();
                     });
+                } else {
+                    hideReelSoundLoading();
                 }
+            };
+            reader.onerror = function () {
+                hideReelSoundLoading();
+                $('#reel_sound_status').text('No se pudo cargar el audio.');
             };
             reader.readAsArrayBuffer(audioFile);
             $status.removeClass('alert-danger').addClass('alert alert-success').html('Audio: ' + fileName + '. Ajusta el fragmento y los volúmenes.');
             setTimeout(function() {
                 $status.removeClass('alert-success').html('');
             }, 2800);
+        } else {
+            hideReelSoundLoading();
         }
     });
 
@@ -2744,11 +4534,18 @@ $(function () {
         drawReelAudioWaveform();
     }
 
-    function decodeReelAudioArrayBuffer(ab, onDecoded) {
+    function decodeReelAudioArrayBuffer(ab, onDecoded, loadGen) {
+        var gen = (typeof loadGen === 'number') ? loadGen : null;
+        if (gen !== null && !isReelSoundLoadCurrent(gen)) {
+            if (typeof onDecoded === 'function') onDecoded();
+            return;
+        }
         reelAudioArrayBuffer = ab;
         var AC = window.AudioContext || window.webkitAudioContext;
         if (!AC || !ab) {
-            reelAudioPeaks = null;
+            if (gen === null || isReelSoundLoadCurrent(gen)) {
+                reelAudioPeaks = null;
+            }
             if (typeof onDecoded === 'function') {
                 onDecoded();
             }
@@ -2759,6 +4556,10 @@ $(function () {
             try {
                 actx.close();
             } catch (e1) {}
+            if (gen !== null && !isReelSoundLoadCurrent(gen)) {
+                if (typeof onDecoded === 'function') onDecoded();
+                return;
+            }
             reelAudioFileDurationSec = buf.duration;
             buildReelAudioPeaks(buf);
             initReelAudioSegmentAfterDecode();
@@ -2769,6 +4570,10 @@ $(function () {
             try {
                 actx.close();
             } catch (e2) {}
+            if (gen !== null && !isReelSoundLoadCurrent(gen)) {
+                if (typeof onDecoded === 'function') onDecoded();
+                return;
+            }
             reelAudioPeaks = null;
             reelAudioFileDurationSec = 0;
             if (typeof onDecoded === 'function') {
@@ -2791,6 +4596,11 @@ $(function () {
 
     function openReelAudioPanel() {
         if (!reelAudioPanel.length) return;
+        if (reelSoundLoadInFlight) {
+            return;
+        }
+        hideReelSoundLoading();
+        closeReelSoundPicker();
         pauseReelPlaybackFully();
         setupReelAudioPanelVideo();
         reelAudioPanel.css({ display: 'flex', flexDirection: 'column' });
@@ -2875,37 +4685,42 @@ $(function () {
         reelAudioPanelVideo.addEventListener('seeking', handleReelVideoSeeking);
     }
 
-    previewVideo.addEventListener('loadedmetadata', function() {
+    function onReelPreviewMetaReady() {
         layoutReelEditStage();
         updateCanvasSize();
-        videoDuration = previewVideo.duration;
-        if (videoDuration > 0) {
-            var timeStr = formatTime(videoDuration);
-            totalTimeSpan.text(timeStr);
-            
-            // Calcular tamaño del archivo
-            var fileSize = 0;
-            if (recordedBlob) {
-                fileSize = recordedBlob.size;
-            } else if (uploadedFile) {
-                fileSize = uploadedFile.size;
-            }
-            if (fileSizeSpan && fileSizeSpan.length) {
-                fileSizeSpan.text(formatFileSize(fileSize));
-            }
-            
-            trimStartPercent = 0;
-            trimEndPercent = 100;
-            trimStartInput.val('0');
-            trimEndInput.val(Number(videoDuration).toFixed(3));
-            trimStartDisplay.text('0.0s');
-            trimEndDisplay.text(videoDuration.toFixed(1) + 's');
-            previewVideo.currentTime = 0;
-            setTimeout(function() {
-                updateTimeline();
-                generateTimelineThumbs();
-            }, 100);
+        if (applyReelPreviewDuration()) {
+            reelPreviewMetaRetry = 0;
+            return;
         }
+        // WebM en Android/Chrome: duration Infinity → seek trick; no usar load() (borra el progreso).
+        tryFixWebmDuration();
+        if (reelPreviewMetaRetry < 1) {
+            reelPreviewMetaRetry += 1;
+            setTimeout(function () {
+                if (videoDuration > 0.05) return;
+                if (applyReelPreviewDuration()) return;
+                tryFixWebmDuration();
+                if (!(videoDuration > 0.05) && recordedElapsedSec > 0.05) {
+                    forceApplyReelDuration(recordedElapsedSec);
+                }
+            }, 600);
+        }
+    }
+    previewVideo.addEventListener('loadedmetadata', onReelPreviewMetaReady);
+    previewVideo.addEventListener('durationchange', onReelPreviewMetaReady);
+    previewVideo.addEventListener('loadeddata', function () {
+        if (!(videoDuration > 0.05)) {
+            onReelPreviewMetaReady();
+        }
+    });
+    previewVideo.addEventListener('error', function () {
+        if (recordedElapsedSec > 0.05 && recordedBlob) {
+            forceApplyReelDuration(recordedElapsedSec);
+            return;
+        }
+        $status.removeClass('alert-success').addClass('alert alert-danger').html(
+            'No se pudo leer el preview. Prueba subir un MP4 desde la galería.'
+        );
     });
 
     function findOverlayById(id) {
@@ -2916,8 +4731,9 @@ $(function () {
     }
 
     function getOverlayIdAtPercent(pos) {
-        var px = (pos.x / 100) * textCanvas.width;
-        var py = (pos.y / 100) * textCanvas.height;
+        var hitSz = reelTextCanvasCssSize();
+        var px = (pos.x / 100) * hitSz.w;
+        var py = (pos.y / 100) * hitSz.h;
         for (var i = overlayBoundsList.length - 1; i >= 0; i--) {
             var b = overlayBoundsList[i];
             if (px >= b.left && px <= b.right && py >= b.top && py <= b.bottom) return b.id;
@@ -2966,6 +4782,12 @@ $(function () {
         }
         drawTextOverlay();
         textPanel.hide();
+        if (typeof syncReelTextStudioKeyboardLayout === 'function') {
+            syncReelTextStudioKeyboardLayout();
+        }
+        if (typeof lockReelEditorViewport === 'function') {
+            lockReelEditorViewport();
+        }
     }
 
     reelTextStudioClose.on('click', function () {
@@ -2976,8 +4798,15 @@ $(function () {
         var ov = getSelectedOverlay();
         if (ov) {
             ov.color = reelTextColor.val() || '#ffffff';
+            /* Negro puro: forzar sin caja. Logs mostraban #000 con boxMode 1–4 al publicar. */
+            var rgb = reelEditorHexToRgb(ov.color);
+            if ((rgb.r + rgb.g + rgb.b) < 24) {
+                ov.boxMode = 0;
+            }
         }
+        updateToolbarForSelection();
         applyReelTextEditorPreview();
+        drawTextOverlay();
     });
 
     reelTbColorBtn.on('click', function (e) {
@@ -2990,9 +4819,17 @@ $(function () {
         if (!f) return;
         reelTextFont.val(f);
         var ov = getSelectedOverlay();
-        if (ov) ov.font = f;
+        if (ov) {
+            ov.font = f;
+            /* Elegante en UI es cursiva; alinear preview/export ASS (\i1). */
+            if (f === 'elegant') {
+                ov.italic = true;
+            }
+        }
         updateFontCarouselUI();
+        updateToolbarForSelection();
         applyReelTextEditorPreview();
+        drawTextOverlay();
     });
 
     reelTbAa.on('click', function (e) {
@@ -3022,6 +4859,17 @@ $(function () {
         if (!ov) return;
         ensureOverlayFields(ov);
         ov.boxMode = ((parseInt(ov.boxMode, 10) || 0) + 1) % 5;
+        updateToolbarForSelection();
+        applyReelTextEditorPreview();
+        drawTextOverlay();
+    });
+    /* Doble toque / long-press corto → Sin fondo (modo 0) sin ciclar. */
+    reelTbBox.on('dblclick', function (e) {
+        e.preventDefault();
+        var ov = getSelectedOverlay();
+        if (!ov) return;
+        ensureOverlayFields(ov);
+        ov.boxMode = 0;
         updateToolbarForSelection();
         applyReelTextEditorPreview();
         drawTextOverlay();
@@ -3100,9 +4948,29 @@ $(function () {
             selectedOverlayId = nid;
         }
         ensureOverlayFields(ov);
-        ov.text = $.trim(textEditorInput.val() || '');
-        ov.color = reelTextColor.val() || '#ffffff';
-        ov.font = reelTextFont.val() || 'meme';
+        /* Tipografía/color ANTES del wrap: el wrap mide con ov.font (antes se pisaba después). */
+        if (reelTextFont.length && reelTextFont.val()) {
+            ov.font = reelTextFont.val();
+        } else if (!ov.font) {
+            ov.font = 'meme';
+        }
+        if (reelTextColor.length && reelTextColor.val()) {
+            ov.color = reelTextColor.val();
+        } else if (!ov.color) {
+            ov.color = '#ffffff';
+        }
+        if (ov.font === 'elegant') {
+            ov.italic = true;
+        }
+        /* Al aplicar negro puro: sin caja (evita publicar box_mode>0 por el ciclo del botón A). */
+        var applyRgb = reelEditorHexToRgb(ov.color);
+        if ((applyRgb.r + applyRgb.g + applyRgb.b) < 24) {
+            ov.boxMode = 0;
+        }
+        var rawBefore = String(textEditorInput.val() || '');
+        ov.text = $.trim(rawBefore);
+        ov.text = reelAutoWrapOverlayText(ov.text, ov);
+        textEditorInput.val(ov.text);
 
         textOverlays = textOverlays.filter(function (o) {
             return o.text && String(o.text).trim() !== '';
@@ -3122,6 +4990,12 @@ $(function () {
         }
         drawTextOverlay();
         textPanel.css('display', 'none');
+        if (typeof syncReelTextStudioKeyboardLayout === 'function') {
+            syncReelTextStudioKeyboardLayout();
+        }
+        if (typeof lockReelEditorViewport === 'function') {
+            lockReelEditorViewport();
+        }
     });
 
     // Arrastrar capas de texto; soltar sobre la basura elimina la capa.
@@ -3492,6 +5366,13 @@ $(function () {
     $form.on('submit', function (e) {
         e.preventDefault();
 
+        if (!recordedBlob && !uploadedFile) {
+            $status.removeClass('alert-success').addClass('alert alert-danger').html(
+                'Primero graba o sube un video para publicarlo en Reels.'
+            );
+            return;
+        }
+
         if (videoDuration > 0) {
             updateTimeline();
             var ts = parseFloat(trimStartInput.val());
@@ -3507,17 +5388,17 @@ $(function () {
         var formData = new FormData($form[0]);
         // Forzar que el backend trate esto como reel (por si el input oculto no llega).
         formData.set('reels', '1');
+        formData.set('is_reel', '1');
 
         if (recordedBlob) {
             formData.delete('postVideo');
-            formData.append('postVideo', recordedBlob, 'reel-recorded.webm');
+            formData.append('postVideo', recordedBlob, getRecordedVideoFilename());
         } else if (uploadedFile) {
             formData.delete('postVideo');
             formData.append('postVideo', uploadedFile, uploadedFile.name);
         }
 
         // Asegurar envío explícito del audio seleccionado.
-        // (Borramos primero lo que venga en el FormData para evitar duplicados o entradas vacías.)
         formData.delete('reel_audio');
         if (audioInput && audioInput[0] && audioInput[0].files && audioInput[0].files[0]) {
             formData.append('reel_audio', audioInput[0].files[0], audioInput[0].files[0].name);
@@ -3527,8 +5408,11 @@ $(function () {
         $form.find('.add_wow_loader').addClass('btn-loading');
         $form.find('button[type="submit"]').prop('disabled', true);
         showReelPublishOverlay();
+        $publishTitle.text('Subiendo a Reels…');
+        $publishNotice.html('Tu video se publica como Reel. Si ves “Cargando vídeo” en el feed, espera unos minutos: el servidor sigue procesando la versión final.');
 
         var uploadFinished = false;
+        var reelsHomeUrl = "<?php echo $wo['config']['site_url']; ?>/reels";
 
         $.ajax({
             url: Wo_Ajax_Requests_File() + '?f=posts&s=insert_new_post',
@@ -3537,6 +5421,7 @@ $(function () {
             contentType: false,
             processData: false,
             dataType: 'json',
+            timeout: 180000,
             xhr: function () {
                 var xhr = $.ajaxSettings.xhr();
                 if (xhr.upload) {
@@ -3546,7 +5431,7 @@ $(function () {
                             var pct = Math.min(100, Math.round((e.loaded / e.total) * 100));
                             $publishBar.removeClass('reel-publish-bar-indeterminate').css('width', pct + '%');
                             $publishPct.text(pct + '%');
-                            $publishTitle.text('Subiendo video…');
+                            $publishTitle.text('Subiendo a Reels…');
                         } else {
                             $publishBar.addClass('reel-publish-bar-indeterminate').css('width', '100%');
                             $publishPct.text('Subiendo…');
@@ -3555,46 +5440,60 @@ $(function () {
                     xhr.upload.addEventListener('loadend', function () {
                         if (uploadFinished) return;
                         uploadFinished = true;
-                        $publishTitle.text('Generando y publicando tu reel…');
+                        $publishTitle.text('Publicando tu reel…');
                         $publishBar.addClass('reel-publish-bar-indeterminate').css('width', '100%');
                         $publishPct.text('Procesando en el servidor…');
-                        $publishNotice.html('El servidor está generando la versión final del video. En unos minutos podrás verlo en Reels con todos los cambios aplicados.');
+                        $publishNotice.html('El servidor está generando la versión final. En unos minutos lo verás en Reels (si aparece “Cargando vídeo”, es el procesado, no un fallo de subida).');
                     }, false);
                 }
                 return xhr;
             }
         }).done(function (data) {
             $form.find('.add_wow_loader').removeClass('btn-loading');
-            if (data.status == 200) {
-                $publishTitle.text('¡Listo! Publicando…');
+            if (data && data.status == 200) {
+                $publishTitle.text('¡Reel publicado!');
                 $publishBar.removeClass('reel-publish-bar-indeterminate').css('width', '100%');
                 $publishPct.text('100%');
-                $publishNotice.html('Tu reel ya está publicado. Si el video aún se procesa en segundo plano, la versión definitiva puede tardar unos minutos en mostrarse en Reels.');
+                $publishNotice.html('Listo. Te llevamos a Reels. Si el video aún dice “Cargando…”, espera un momento: la versión final puede tardar unos minutos.');
                 $status.addClass('alert alert-success').html('<?php echo $wo['lang']['post_published']; ?>');
-                if (data.post_id) {
-                    window.location.href = "<?php echo $wo['config']['site_url']; ?>/reels/" + data.post_id;
-                }
-            } else if (data.status == 300) {
-                // FFmpeg en proceso: el post/reel se registra, pero el video final puede tardar.
-                $publishTitle.text('Reel registrado');
+                setTimeout(function () {
+                    if (data.post_id) {
+                        window.location.href = "<?php echo $wo['config']['site_url']; ?>/reels/" + data.post_id;
+                    } else {
+                        window.location.href = reelsHomeUrl;
+                    }
+                }, 700);
+            } else if (data && data.status == 300) {
+                // FFmpeg en cola: el reel ya está registrado.
+                $publishTitle.text('Reel en procesado');
                 $publishBar.removeClass('reel-publish-bar-indeterminate').css('width', '100%');
                 $publishPct.text('100%');
-                $publishNotice.html('Tu video está en cola de procesado: pronto se actualizará con la versión final. En unos minutos lo verás en Reels.');
-                $status.addClass('alert alert-success').html('Publicando reel... El render final puede tardar unos momentos.');
+                $publishNotice.html('Tu reel ya está en Reels y se está renderizando. “Cargando vídeo” es normal unos minutos. Te abrimos el feed de Reels…');
+                $status.addClass('alert alert-success').html('Reel registrado. El render final puede tardar unos momentos.');
                 setTimeout(function () {
-                    window.location.href = "<?php echo $wo['config']['site_url']; ?>/reels";
-                }, 12000);
+                    if (data.post_id) {
+                        window.location.href = "<?php echo $wo['config']['site_url']; ?>/reels/" + data.post_id;
+                    } else {
+                        window.location.href = reelsHomeUrl;
+                    }
+                }, 2500);
             } else {
                 hideReelPublishOverlay();
                 $form.find('button[type="submit"]').prop('disabled', false);
-                var err = (data.errors) ? data.errors : '<?php echo $wo['lang']['error_please_try_again']; ?>';
+                var err = (data && data.errors) ? data.errors : '<?php echo $wo['lang']['error_please_try_again']; ?>';
                 $status.addClass('alert alert-danger').html(err);
             }
-        }).fail(function () {
+        }).fail(function (xhr) {
             $form.find('.add_wow_loader').removeClass('btn-loading');
             hideReelPublishOverlay();
             $form.find('button[type="submit"]').prop('disabled', false);
-            $status.addClass('alert alert-danger').html('<?php echo $wo['lang']['error_please_try_again']; ?>');
+            var msg = 'No se pudo subir el reel. Revisa la conexión e inténtalo de nuevo.';
+            if (xhr && xhr.status === 413) {
+                msg = 'El video es demasiado grande para subir en este dispositivo. Prueba uno más corto.';
+            } else if (xhr && xhr.statusText === 'timeout') {
+                msg = 'La subida tardó demasiado. Prueba de nuevo con mejor conexión o un video más corto.';
+            }
+            $status.addClass('alert alert-danger').html(msg);
         });
     });
 });

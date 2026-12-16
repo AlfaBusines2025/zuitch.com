@@ -421,6 +421,99 @@ $.extend(VY_LIVE_STREAM.prototype, {
             }
         } catch (e) {}
     },
+    /**
+     * iOS WKWebView: NO usar canvas.captureStream en el <video> UI (se pausa).
+     * Tampoco adjuntar el mismo MediaStream a 2 <video> (preview + proxy oculto) → entrecortado.
+     * Ideal: un solo <video> UI reutilizado por el proxy (`_zuitchProxyReusedPreview`).
+     */
+    zuitchGetPreviewDisplayStream: function() {
+        try {
+            if (this._zuitchProxyActive && this._zuitchCamStream) {
+                return this._zuitchCamStream;
+            }
+        } catch (e) {}
+        return this.localStream || null;
+    },
+    zuitchBindLivePreviewStream: function(reason) {
+        var self = this;
+        try {
+            if (!self.video || !self.video[0]) {
+                return false;
+            }
+            var v = self.video[0];
+            var reused = !!(self._zuitchProxyReusedPreview && self._zuitchProxyCamVideo === v);
+            var stream = self.zuitchGetPreviewDisplayStream();
+            if (!stream) {
+                return false;
+            }
+            /* Si el proxy ya usa este mismo <video>, no reasignar srcObject (evita cortes). */
+            if (!reused) {
+                try {
+                    if (v.srcObject !== stream) {
+                        v.srcObject = stream;
+                    }
+                } catch (eSrc) {
+                    try { v.srcObject = stream; } catch (eSrc2) {}
+                }
+            }
+            try { v.muted = true; } catch (eM) {}
+            try { v.setAttribute('playsinline', ''); } catch (e1) {}
+            try { v.setAttribute('webkit-playsinline', ''); } catch (e2) {}
+            try { v.playsInline = true; } catch (e3) {}
+            self.zuitchEnsureLivePreviewPlaying();
+            return true;
+        } catch (eBind) {
+            return false;
+        }
+    },
+    zuitchLiveHealthSnapshot: function() {
+        var self = this;
+        var v = (self.video && self.video[0]) ? self.video[0] : null;
+        var cam = self._zuitchProxyCamVideo || null;
+        var previewCt = v ? v.currentTime : null;
+        var camCt = cam ? cam.currentTime : null;
+        var prevStuck = !!(self._dbgPrevPreviewCt != null && previewCt != null && Math.abs(previewCt - self._dbgPrevPreviewCt) < 0.05);
+        self._dbgPrevPreviewCt = previewCt;
+        self._dbgPrevCamCt = camCt;
+        return {
+            previewStuck: prevStuck,
+            camPaused: cam ? !!cam.paused : null
+        };
+    },
+    /** Soft-recover si el preview UI se congela (currentTime no avanza). */
+    zuitchStartLiveHealthMonitor: function() {
+        var self = this;
+        try {
+            if (self._dbgHealthTimer) {
+                clearInterval(self._dbgHealthTimer);
+            }
+        } catch (eClear) {}
+        self._dbgHealthTimer = setInterval(function() {
+            try {
+                if (!self.is_live || self.live_stopped) {
+                    return;
+                }
+                var snap = self.zuitchLiveHealthSnapshot();
+                if (!snap.previewStuck) {
+                    return;
+                }
+                var nowRec = Date.now();
+                if (!self._dbgLastPreviewRecoverAt || (nowRec - self._dbgLastPreviewRecoverAt) > 10000) {
+                    self._dbgLastPreviewRecoverAt = nowRec;
+                    try { self.zuitchEnsureLivePreviewPlaying(); } catch (ePlayOnly) {}
+                }
+            } catch (eTick) {}
+        }, 3000);
+    },
+    zuitchStopLiveHealthMonitor: function() {
+        try {
+            if (this._dbgHealthTimer) {
+                clearInterval(this._dbgHealthTimer);
+            }
+        } catch (eStopMon) {}
+        this._dbgHealthTimer = null;
+    },
+
     readCookie: function(name) {
         var nameEQ = name + "=";
 
@@ -610,12 +703,17 @@ $.extend(VY_LIVE_STREAM.prototype, {
 
         }
 
-        return {
-            localVideo: vy_lvst.video[0],
+        var conf = {
             onicecandidate: vy_lvst.onIceCandidate,
             iceServers: vy_lvst.config,
             videoStream: vy_lvst.localStream
         };
+        /* Single-video proxy: el <video> UI muestra la cámara real. Si se lo pasamos a
+           WebRtcPeerSendonly, Kurento hace srcObject=videoStream (canvas) y rompe la preview. */
+        if (!(vy_lvst._zuitchProxyReusedPreview && vy_lvst._zuitchProxyActive)) {
+            conf.localVideo = vy_lvst.video[0];
+        }
+        return conf;
 
     },
     ws_onError: function(err) {
@@ -1543,15 +1641,19 @@ $.extend(VY_LIVE_STREAM.prototype, {
             self.zuitchStopCamProxy(true);
         } catch (eStopPrev) {}
 
-        var camVideo = document.createElement('video');
-        camVideo.setAttribute('playsinline', '');
-        camVideo.setAttribute('webkit-playsinline', '');
-        camVideo.muted = true;
-        camVideo.autoplay = true;
-        camVideo.playsInline = true;
-        /* Visible mínimo: captureStream de <video> en iOS exige elemento en el documento. */
-        camVideo.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.02;pointer-events:none;z-index:-1;';
-        try { document.body.appendChild(camVideo); } catch (eAppend) {}
+        /* Un solo <video>: reutilizar el preview UI. 2 elementos con el mismo stream = entrecortado en iOS. */
+        var reusedPreview = !!(self.video && self.video[0]);
+        var camVideo = reusedPreview ? self.video[0] : document.createElement('video');
+        try { camVideo.setAttribute('playsinline', ''); } catch (ePiA) {}
+        try { camVideo.setAttribute('webkit-playsinline', ''); } catch (ePiB) {}
+        try { camVideo.muted = true; } catch (eMu) {}
+        try { camVideo.autoplay = true; } catch (eAu) {}
+        try { camVideo.playsInline = true; } catch (ePiC) {}
+        if (!reusedPreview) {
+            /* Fallback: elemento oculto solo si no hay preview UI. */
+            camVideo.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.02;pointer-events:none;z-index:-1;';
+            try { document.body.appendChild(camVideo); } catch (eAppend) {}
+        }
 
         camVideo.srcObject = camStream;
         try {
@@ -1660,6 +1762,7 @@ $.extend(VY_LIVE_STREAM.prototype, {
                                 try { self._zuitchProxyVideoTrack.requestFrame(); } catch (eRf) {}
                             }
                             drawCount++;
+                            self._zuitchProxyDrawCount = drawCount;
                         }
                     } catch (eDraw) {}
                     self._zuitchProxyRaf = requestAnimationFrame(drawLoop);
@@ -1673,7 +1776,9 @@ $.extend(VY_LIVE_STREAM.prototype, {
         }
 
         if (!proxyVideo) {
-            try { camVideo.remove(); } catch (eR3) {}
+            if (!reusedPreview) {
+                try { camVideo.remove(); } catch (eR3) {}
+            }
             return false;
         }
 
@@ -1689,6 +1794,7 @@ $.extend(VY_LIVE_STREAM.prototype, {
 
         self._zuitchCamStream = camStream;
         self._zuitchProxyCamVideo = camVideo;
+        self._zuitchProxyReusedPreview = reusedPreview;
         self._zuitchProxyCanvas = canvas;
         self._zuitchProxyVideoTrack = proxyVideo;
         self._zuitchProxyUseRequestFrame = useRequestFrame;
@@ -1706,11 +1812,9 @@ $.extend(VY_LIVE_STREAM.prototype, {
                         w: lockW,
                         h: lockH,
                         proxyMode: proxyMode,
-                        useRequestFrame: useRequestFrame
+                        useRequestFrame: useRequestFrame,
+                        singleVideoPreview: reusedPreview ? 1 : 0
                     });
-                    // #region agent log
-                    fetch('/vy-livestream/dbg-cadeb8.php',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'cadeb8'},body:JSON.stringify({sessionId:'cadeb8',runId:'android-flip',hypothesisId:'A1',location:'liveStream.js:zuitchStartCamProxy',message:'proxy start',data:{android:isAndroidUa,proxyMode:proxyMode,useRequestFrame:useRequestFrame,w:lockW,h:lockH},timestamp:Date.now()}),keepalive:true}).catch(function(){});
-                    // #endregion
                 } catch (eLog) {}
                 return true;
             },
@@ -1735,13 +1839,22 @@ $.extend(VY_LIVE_STREAM.prototype, {
 
         try {
             if (self._zuitchProxyCamVideo) {
-                self._zuitchProxyCamVideo.srcObject = null;
-                if (self._zuitchProxyCamVideo.parentNode) {
-                    self._zuitchProxyCamVideo.parentNode.removeChild(self._zuitchProxyCamVideo);
+                var reused = !!self._zuitchProxyReusedPreview;
+                if (reused) {
+                    /* No quitar el <video> UI del DOM; solo soltar el stream si cerramos del todo. */
+                    if (!keepCamTracks) {
+                        try { self._zuitchProxyCamVideo.srcObject = null; } catch (eClr) {}
+                    }
+                } else {
+                    self._zuitchProxyCamVideo.srcObject = null;
+                    if (self._zuitchProxyCamVideo.parentNode) {
+                        self._zuitchProxyCamVideo.parentNode.removeChild(self._zuitchProxyCamVideo);
+                    }
                 }
             }
         } catch (eV) {}
         self._zuitchProxyCamVideo = null;
+        self._zuitchProxyReusedPreview = false;
 
         try {
             if (self._zuitchProxyCanvas && self._zuitchProxyCanvas.parentNode) {
@@ -1844,12 +1957,9 @@ $.extend(VY_LIVE_STREAM.prototype, {
             } catch (eOld) {}
         }
 
-        /* Preview local: asegurar que el <video> UI sigue el proxy stream. */
+        /* Preview local: cámara real (no canvas proxy) — iOS pausa el canvas stream en el UI. */
         try {
-            if (self.video && self.video[0] && self.localStream) {
-                self.video[0].srcObject = self.localStream;
-                self.zuitchEnsureLivePreviewPlaying();
-            }
+            self.zuitchBindLivePreviewStream('proxy-swap');
         } catch (ePrev) {}
 
         try {
@@ -1862,23 +1972,6 @@ $.extend(VY_LIVE_STREAM.prototype, {
                 camLabel: camLabel,
                 camReady: newVideo ? newVideo.readyState : 'none'
             });
-            // #region agent log
-            var prevCt = null, prevRs = null;
-            try {
-                if (self.video && self.video[0]) {
-                    prevCt = self.video[0].currentTime;
-                    prevRs = self.video[0].readyState;
-                }
-            } catch (ePv) {}
-            fetch('/vy-livestream/dbg-cadeb8.php',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'cadeb8'},body:JSON.stringify({sessionId:'cadeb8',runId:'android-flip',hypothesisId:'A2',location:'liveStream.js:zuitchProxySwapCamera',message:'proxy swap ok',data:{facing:self.zuitchFlipFacingMode(wantFaceUser),proxyMode:self._zuitchProxyMode||null,camLabel:camLabel,camReady:newVideo?newVideo.readyState:'none',previewCurrentTime:prevCt,previewReadyState:prevRs},timestamp:Date.now()}),keepalive:true}).catch(function(){});
-            setTimeout(function() {
-                try {
-                    var v = self.video && self.video[0];
-                    var cam = self._zuitchCamStream && self._zuitchCamStream.getVideoTracks()[0];
-                    fetch('/vy-livestream/dbg-cadeb8.php',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'cadeb8'},body:JSON.stringify({sessionId:'cadeb8',runId:'android-flip',hypothesisId:'A2',location:'liveStream.js:zuitchProxySwapCamera',message:'proxy swap +400ms',data:{facing:self.zuitchFlipFacingMode(wantFaceUser),proxyMode:self._zuitchProxyMode||null,camLabel:cam?String(cam.label||'').slice(0,80):'',camReady:cam?cam.readyState:'none',previewCurrentTime:v?v.currentTime:null,previewReadyState:v?v.readyState:null,previewPaused:v?v.paused:null,hasSrcObject:!!(v&&v.srcObject)},timestamp:Date.now()}),keepalive:true}).catch(function(){});
-                } catch (eT) {}
-            }, 400);
-            // #endregion
         } catch (eLog) {}
         return true;
     },
@@ -1899,8 +1992,15 @@ $.extend(VY_LIVE_STREAM.prototype, {
             } catch (ePlay) {
                 p = null;
             }
-            if (p && typeof p.catch === 'function') {
-                p.catch(function() {});
+            if (p && typeof p.then === 'function') {
+                p.then(function() {}).catch(function(err) {
+                    try {
+                        self.zuitchLiveDiag('warn', 'live_preview_play_fail', 'preview play() rejected', self.live_id, {
+                            paused: !!v.paused,
+                            err: String(err && err.message || err || 'play_rejected')
+                        });
+                    } catch (eFail) {}
+                });
             }
             /* Un toque en la preview reanuda si iOS pausó sin matar el live. */
             if (!v._zuitchPreviewTapBound) {
@@ -3289,11 +3389,6 @@ $.extend(VY_LIVE_STREAM.prototype, {
             if ((self.isIosSafari() || self.zuitchShouldUseClientRecorder()) && !self._zuitchCameraFlip) {
                 try {
                     var proxied = await self.zuitchStartCamProxy(self.localStream);
-                    // #region agent log
-                    try {
-                        fetch('/vy-livestream/dbg-cadeb8.php',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'cadeb8'},body:JSON.stringify({sessionId:'cadeb8',runId:'post-fix',hypothesisId:'R1',location:'liveStream.js:requestCam',message:'cam proxy',data:{proxied:!!proxied,android:/Android/i.test(navigator.userAgent||''),proxyActive:!!self._zuitchProxyActive},timestamp:Date.now()}),keepalive:true}).catch(function(){});
-                    } catch (ePxLog) {}
-                    // #endregion
                     if (!proxied) {
                         try {
                             self.zuitchLiveDiag('warn', 'live_cam_proxy_fail', 'captureStream no disponible; sin proxy', self.live_id, {
@@ -3334,10 +3429,24 @@ $.extend(VY_LIVE_STREAM.prototype, {
 
             const not_granted = !(await navigator.mediaDevices.enumerateDevices())[0].label;
 
-            self.video[0].srcObject = self.localStream;
+            /* Preview UI → cámara real si hay proxy; localStream (proxy) solo para grabación/peer. */
+            self.zuitchBindLivePreviewStream('requestCam');
             try { self.video[0].setAttribute('playsinline', ''); } catch (ePi) {}
             try { self.video[0].setAttribute('webkit-playsinline', ''); } catch (ePi2) {}
-            await new Promise(r => self.video[0].onloadedmetadata = r);
+            /* Con single-video proxy el metadata ya cargó: onloadedmetadata no vuelve a disparar → colgaba enable_btn. */
+            await new Promise(function(r) {
+                try {
+                    if (self.video[0].readyState >= 1) {
+                        r();
+                        return;
+                    }
+                    self.video[0].onloadedmetadata = r;
+                } catch (eMetaWait) {
+                    r();
+                    return;
+                }
+                setTimeout(r, 1200);
+            });
             /* WKWebView: sin play() tras srcObject el último frame se queda congelado. */
             self.zuitchEnsureLivePreviewPlaying();
             a17cam.addClass('__none');
@@ -3346,7 +3455,7 @@ $.extend(VY_LIVE_STREAM.prototype, {
 
                 setTimeout(function() {
                     a17cam.addClass('__none');
-                    self.zuitchEnsureLivePreviewPlaying();
+                    self.zuitchBindLivePreviewStream('requestCam-live-delay');
                 }, 1000);
                 /* Con proxy activo el peer ya tiene el track estable: no replaceTrack. */
                 if (!self._zuitchProxyActive) {
@@ -3620,10 +3729,7 @@ $.extend(VY_LIVE_STREAM.prototype, {
                             } catch (eSw) {}
                             return;
                         }
-                        if (self.video && self.video[0] && self.localStream) {
-                            self.video[0].srcObject = self.localStream;
-                        }
-                        self.zuitchEnsureLivePreviewPlaying();
+                        self.zuitchBindLivePreviewStream('flip-proxy');
                         self._zuitchLastFlipAt = Date.now();
                         try {
                             self.zuitchLiveDiag('info', 'live_camera_flip_ok', 'Flip via proxy swap', self.live_id, {
@@ -3697,7 +3803,7 @@ $.extend(VY_LIVE_STREAM.prototype, {
                         try { freshStream.getAudioTracks().forEach(function(t) { t.stop(); }); } catch (eXa) {}
 
                         if (self.video && self.video[0]) {
-                            self.video[0].srcObject = self.localStream;
+                            self.zuitchBindLivePreviewStream('flip-live-gum');
                             try { self.video[0].setAttribute('playsinline', ''); } catch (ePi) {}
                             try { self.video[0].setAttribute('webkit-playsinline', ''); } catch (ePi2) {}
                             try {
@@ -3777,7 +3883,7 @@ $.extend(VY_LIVE_STREAM.prototype, {
                         } catch (ePx) {}
                     }
                     if (self.video && self.video[0]) {
-                        self.video[0].srcObject = self.localStream;
+                        self.zuitchBindLivePreviewStream('flip-preview-gum');
                         try { self.video[0].setAttribute('playsinline', ''); } catch (ePi3) {}
                         try { self.video[0].setAttribute('webkit-playsinline', ''); } catch (ePi4) {}
                         self.zuitchEnsureLivePreviewPlaying();
@@ -4662,23 +4768,12 @@ $.extend(VY_LIVE_STREAM.prototype, {
 
             try {
                 if (vy_lv_recording && self.post_to_timeline == 'yes' && !self.obs_stream && self.zuitchShouldUseClientRecorder()) {
-                    var recStarted = self.zuitchStartClientRecorder();
-                    // #region agent log
-                    try {
-                        self.zuitchLiveDiag('info', 'dbg_client_rec_start', 'Client MediaRecorder start', self.live_id, {
-                            hypothesisId: 'R1',
-                            runId: 'post-fix',
-                            started: !!recStarted,
-                            mime: self._recMime || null,
-                            file_type: self.file_type || null,
-                            android: /Android/i.test(navigator.userAgent || ''),
-                            iosWebView: self.zuitchIsIosWebview()
-                        });
-                        fetch('/vy-livestream/dbg-cadeb8.php',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'cadeb8'},body:JSON.stringify({sessionId:'cadeb8',runId:'post-fix',hypothesisId:'R1',location:'liveStream.js:golive',message:'client rec start',data:{started:!!recStarted,mime:self._recMime||null,pid:self.live_id},timestamp:Date.now()}),keepalive:true}).catch(function(){});
-                    } catch (eRecLog) {}
-                    // #endregion
+                    self.zuitchStartClientRecorder();
                 }
             } catch (eRecStart) {}
+            try {
+                self.zuitchStartLiveHealthMonitor();
+            } catch (eMon) {}
 
             if (!mob)
                 self.changeLiveDashboard(self.live_id,function(){
@@ -5990,6 +6085,7 @@ $.extend(VY_LIVE_STREAM.prototype, {
         const self = this;
         let data = {};
 
+        try { self.zuitchStopLiveHealthMonitor(); } catch (eStopEnter) {}
 
         // if (self.obs_stream && self.current_min < 1 && self.post_to_timeline == 'yes' && vy_lv_recording && window_unload) {
 
@@ -6030,11 +6126,6 @@ $.extend(VY_LIVE_STREAM.prototype, {
                 (self._recChunks || []).length > 0
             ) {
                 clientRecUpload = await self.zuitchUploadClientRecording();
-                // #region agent log
-                try {
-                    fetch('/vy-livestream/dbg-cadeb8.php',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'cadeb8'},body:JSON.stringify({sessionId:'cadeb8',runId:'post-fix',hypothesisId:'R1',location:'liveStream.js:stopLive',message:'client rec upload',data:{ok:!!(clientRecUpload&&clientRecUpload.ok),size:clientRecUpload&&clientRecUpload.size||0,has_moov:clientRecUpload&&clientRecUpload.has_moov,chunks:(self._recChunks||[]).length,pid:self.live_id},timestamp:Date.now()}),keepalive:true}).catch(function(){});
-                } catch (eUpLog) {}
-                // #endregion
             }
         } catch (eUpStop) {
             clientRecUpload = { ok: 0, err: 'upload_throw' };

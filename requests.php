@@ -24,6 +24,7 @@ $data = array();
 $allow_array = array(
     'reels_client_log',
     'live_client_log',
+    'reel_audio',
     'upgrade',
     'paystack',
     'cashfree',
@@ -116,7 +117,9 @@ if ($wo['config']['membership_system'] == 1) {
     $non_login_array[] = 'bank_transfer';
     $non_login_array[] = 'stripe';
 }
-if (!in_array($f, $allow_array)) {
+// download_reel / download_reel_preview_file: GET directo (WebView/a[download]) sin header XHR
+$skip_xhr_gate = ($f === 'posts' && ($s === 'download_reel' || $s === 'download_reel_preview_file'));
+if (!$skip_xhr_gate && !in_array($f, $allow_array)) {
     if (!empty($_SERVER['HTTP_X_REQUESTED_WITH'])) {
         if (strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) != 'xmlhttprequest') {
             exit("Restrcited Area");
@@ -126,7 +129,7 @@ if (!in_array($f, $allow_array)) {
     }
 }
 if (!in_array($f, $non_login_array)) {
-    if ($wo['loggedin'] == false && ($s != 'load_more_posts' && $s != 'filter_posts')) {
+    if ($wo['loggedin'] == false && ($s != 'load_more_posts' && $s != 'filter_posts' && $s != 'download_reel' && $s != 'download_reel_preview_file')) {
         if ($s != 'load-comments') {
             exit("Please login or signup to continue.");
         }

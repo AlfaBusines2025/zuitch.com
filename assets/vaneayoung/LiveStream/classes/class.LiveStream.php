@@ -1051,6 +1051,15 @@ class LIVE_STREAM extends VY_LIVESTREAM_CORE
             default:
             $p = DIRECTORY_SEPARATOR . sprintf($this->upload_path_blobs, $data["user_id"]) .
                     $data["stream_name"];
+            /* Cache-bust: Cloudflare cachea MP4 30d; tras reencode el ETag cambia pero la URL debe variar. */
+            $doc = rtrim((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''), '/');
+            $abs = $doc . $p;
+            if ($doc !== '' && is_file($abs)) {
+                $mtime = (int) @filemtime($abs);
+                if ($mtime > 0) {
+                    $p .= (strpos($p, '?') === false ? '?' : '&') . 'v=' . $mtime;
+                }
+            }
 
 
         }
@@ -1452,6 +1461,25 @@ class LIVE_STREAM extends VY_LIVESTREAM_CORE
     }
 
     /**
+     * True si el binario declara encoder libx264 (necesario para reencode CFR de lives iOS).
+     */
+    protected function vyLvFfmpegHasLibx264($path)
+    {
+        $path = (string) $path;
+        if ($path === '' || !$this->vyLvFfmpegBinaryResponds($path)) {
+            return false;
+        }
+        $o = [];
+        $r = 1;
+        @exec(escapeshellarg($path) . ' -hide_banner -encoders 2>/dev/null', $o, $r);
+        if ($r !== 0 || empty($o)) {
+            return false;
+        }
+
+        return stripos(implode("\n", $o), 'libx264') !== false;
+    }
+
+    /**
      * Ruta ejecutable de ffmpeg (ini + rutas habituales + PATH).
      * En Plesk suele haber open_basedir solo al vhost: is_file('/usr/bin/ffmpeg') falla pero exec() al binario sí funciona.
      *
@@ -1462,7 +1490,10 @@ class LIVE_STREAM extends VY_LIVESTREAM_CORE
         $configured = !empty($GLOBALS['V_Y']['record']['ffmpeg_path'])
             ? $GLOBALS['V_Y']['record']['ffmpeg_path']
             : '/usr/bin/ffmpeg';
+        $doc = rtrim((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''), DIRECTORY_SEPARATOR);
+        $bundled = $doc !== '' ? $doc . DIRECTORY_SEPARATOR . 'ffmpeg' . DIRECTORY_SEPARATOR . 'ffmpeg' : '';
         $candidates = array_unique(array_filter([
+            $bundled,
             $configured,
             '/usr/bin/ffmpeg',
             '/usr/local/bin/ffmpeg',
@@ -1488,6 +1519,50 @@ class LIVE_STREAM extends VY_LIVESTREAM_CORE
         }
 
         return null;
+    }
+
+    /**
+     * FFmpeg con libx264 para reencode CFR (el /usr/bin del sistema a menudo no trae x264).
+     * Preferencia: httpdocs/ffmpeg/ffmpeg estático del vhost.
+     *
+     * @return string|null
+     */
+    protected function vyLvResolveFfmpegTranscodeBinary()
+    {
+        $doc = rtrim((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''), DIRECTORY_SEPARATOR);
+        $bundled = $doc !== '' ? $doc . DIRECTORY_SEPARATOR . 'ffmpeg' . DIRECTORY_SEPARATOR . 'ffmpeg' : '';
+        $configured = !empty($GLOBALS['V_Y']['record']['ffmpeg_path'])
+            ? $GLOBALS['V_Y']['record']['ffmpeg_path']
+            : '';
+        foreach (array_unique(array_filter([$bundled, $configured, '/usr/bin/ffmpeg', '/usr/local/bin/ffmpeg'])) as $p) {
+            if ($this->vyLvFfmpegHasLibx264($p)) {
+                return $p;
+            }
+        }
+        $any = $this->vyLvResolveFfmpegBinary();
+        if ($any !== null && $this->vyLvFfmpegHasLibx264($any)) {
+            return $any;
+        }
+
+        return null;
+    }
+
+    /**
+     * Fragmento argv: H.264 Main CFR 30 + AAC LC + faststart (iOS/WebKit/Fluid).
+     * -vf DEBE ir con escapeshellarg: sin comillas bash interpreta trunc(...) y rompe el worker.
+     */
+    protected function vyLvLiveMp4CfrEncodeArgs($audioBitrate)
+    {
+        $br = (int) $audioBitrate;
+        if ($br < 64000) {
+            $br = 128000;
+        }
+        $vf = 'fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2';
+
+        return ' -vf ' . escapeshellarg($vf)
+            . ' -c:v libx264 -preset veryfast -profile:v main -level 4.0 -pix_fmt yuv420p -g 60'
+            . ' -c:a aac -profile:a aac_low -ar 48000 -ac 2 -b:a ' . $br
+            . ' -movflags +faststart -use_editlist 0 ';
     }
 
     /**
@@ -1526,9 +1601,9 @@ class LIVE_STREAM extends VY_LIVESTREAM_CORE
     }
 
     /**
-     * Los MP4 generados solo con copy/mux a veces llevan esds AAC no estándar (p. ej. objectProfileIndication 0x6B).
-     * Safari usa ese metadato para activar el decoder de audio; Chrome es más tolerante — por eso "en web" oía y en Safari no.
-     * Re-encode solo la pista de audio a AAC LC "correcto" y deja el vídeo en copy.
+     * Normaliza el MP4 del live para Safari/WebKit/Fluid:
+     * - Preferible: reencode CFR H.264 Main (libx264) — iOS MediaRecorder deja VFR extremo que congela el feed.
+     * - Fallback: copy vídeo + AAC LC + use_editlist 0 si no hay libx264.
      *
      * @param string $relativeToDocroot Ruta relativa al document root (p. ej. upload/vy-streams-media/1/streams/archivo.mp4)
      */
@@ -1538,10 +1613,6 @@ class LIVE_STREAM extends VY_LIVESTREAM_CORE
         if (substr(strtolower($rel), -4) !== '.mp4') {
             return true;
         }
-        $ff = $this->vyLvResolveFfmpegBinary();
-        if ($ff === null) {
-            return false;
-        }
         $root = rtrim((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''), DIRECTORY_SEPARATOR);
         if ($root === '') {
             return false;
@@ -1550,18 +1621,33 @@ class LIVE_STREAM extends VY_LIVESTREAM_CORE
         if (!is_file($in) || filesize($in) < 1024) {
             return false;
         }
-        $tmp = $in . '.safari-aac.' . bin2hex(random_bytes(4)) . '.mp4';
         $br = (int) ($GLOBALS['V_Y']['record']['audioBitsPerSecond'] ?? 128000);
         if ($br < 64000) {
             $br = 128000;
         }
-        $cmd = sprintf(
-            '%s -y -fflags +genpts -i %s -c:v copy -c:a aac -profile:a aac_low -ar 48000 -ac 2 -b:a %d -movflags +faststart %s 2>&1',
-            escapeshellarg($ff),
-            escapeshellarg($in),
-            $br,
-            escapeshellarg($tmp)
-        );
+        $tmp = $in . '.safari-aac.' . bin2hex(random_bytes(4)) . '.mp4';
+        $ffX264 = $this->vyLvResolveFfmpegTranscodeBinary();
+        if ($ffX264 !== null) {
+            $cmd =
+                escapeshellarg($ffX264)
+                . ' -y -fflags +genpts -i '
+                . escapeshellarg($in)
+                . $this->vyLvLiveMp4CfrEncodeArgs($br)
+                . escapeshellarg($tmp)
+                . ' 2>&1';
+        } else {
+            $ff = $this->vyLvResolveFfmpegBinary();
+            if ($ff === null) {
+                return false;
+            }
+            $cmd = sprintf(
+                '%s -y -fflags +genpts -i %s -c:v copy -c:a aac -profile:a aac_low -ar 48000 -ac 2 -b:a %d -movflags +faststart -use_editlist 0 %s 2>&1',
+                escapeshellarg($ff),
+                escapeshellarg($in),
+                $br,
+                escapeshellarg($tmp)
+            );
+        }
         exec($cmd, $out, $ret);
         if ($ret !== 0 || !is_file($tmp) || filesize($tmp) < 1024) {
             @unlink($tmp);
@@ -1601,7 +1687,8 @@ class LIVE_STREAM extends VY_LIVESTREAM_CORE
         }
         $log = $logDir . DIRECTORY_SEPARATOR . '.normalize-audio-worker.log';
 
-        $ff = $this->vyLvResolveFfmpegBinary();
+        $ffX264 = $this->vyLvResolveFfmpegTranscodeBinary();
+        $ff = $ffX264 !== null ? $ffX264 : $this->vyLvResolveFfmpegBinary();
         if ($ff === null) {
             @file_put_contents(
                 $log,
@@ -1622,18 +1709,27 @@ class LIVE_STREAM extends VY_LIVESTREAM_CORE
         $qFf = escapeshellarg($ff);
         $qTmp = escapeshellarg($tmpOut);
         $qLog = escapeshellarg($log);
-        /* bash: esperar MP4 estable (Node/RTMP sigue escribiendo) y luego AAC LC + faststart para iOS/WebKit */
+        /* bash: esperar MP4 estable; preferir CFR libx264 (VFR iOS → freeze). Fallback: copy + use_editlist 0. */
+        if ($ffX264 !== null) {
+            $ffArgs =
+                "-y -fflags +genpts -i {$qAbs}"
+                . $this->vyLvLiveMp4CfrEncodeArgs($br)
+                . $qTmp;
+        } else {
+            $ffArgs =
+                "-y -fflags +genpts -i {$qAbs} -c:v copy -c:a aac -profile:a aac_low -ar 48000 -ac 2 -b:a {$br} -movflags +faststart -use_editlist 0 {$qTmp}";
+        }
         $bash = 'i=0; while [ $i -lt 72 ]; do '
             . "if [ -f {$qAbs} ]; then "
             . "s1=\$(stat -c%s {$qAbs} 2>/dev/null || echo 0); sleep 2; "
             . "s2=\$(stat -c%s {$qAbs} 2>/dev/null || echo 0); "
             . 'if [ "$s1" -gt 2048 ] && [ "$s1" = "$s2" ]; then '
-            . "{$qFf} -y -fflags +genpts -i {$qAbs} -c:v copy -c:a aac -profile:a aac_low -ar 48000 -ac 2 -b:a {$br} -movflags +faststart {$qTmp} "
+            . "{$qFf} {$ffArgs} "
             . '&& mv -f ' . $qTmp . ' ' . $qAbs . ' '
-            . '&& printf %s\\n ' . escapeshellarg(date('c') . ' OK ' . $rel) . ' >> ' . $qLog . ' && exit 0; '
+            . '&& echo ' . escapeshellarg(date('c') . ' OK ' . $rel) . ' >> ' . $qLog . ' && exit 0; '
             . 'rm -f ' . $qTmp . '; '
             . 'fi; fi; i=$((i+1)); sleep 3; done; '
-            . 'printf %s\\n ' . escapeshellarg(date('c') . ' FAIL ' . $rel) . ' >> ' . $qLog . '; exit 1';
+            . 'echo ' . escapeshellarg(date('c') . ' FAIL ' . $rel) . ' >> ' . $qLog . '; exit 1';
 
         if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
             $cmd =
@@ -1686,10 +1782,11 @@ class LIVE_STREAM extends VY_LIVESTREAM_CORE
         $ok = $this->vyLvNormalizeRecordedMp4SafariAudio($rel);
         $doc = rtrim((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''), '/');
         $abs = $doc . '/' . ltrim($rel, '/');
+        $mp4_size = is_file($abs) ? (int) @filesize($abs) : 0;
         $this->vyLvDiagLog($ok ? 'info' : 'warn', 'live_normalize_result', $ok ? 'normalize_live_mp4 OK' : 'normalize_live_mp4 falló', $post_id, [
             'path' => $rel,
             'mp4_exists' => is_file($abs) ? 1 : 0,
-            'mp4_size' => is_file($abs) ? (int) @filesize($abs) : 0,
+            'mp4_size' => $mp4_size,
             'ok' => $ok ? 1 : 0,
         ]);
         if (!$ok) {
@@ -1807,7 +1904,10 @@ class LIVE_STREAM extends VY_LIVESTREAM_CORE
                         // libvorbis depends on libogg
                         // make sure that you're using newest ffmpeg version!
 
-                        $ffmpegBin = $this->vyLvResolveFfmpegBinary();
+                        $ffmpegBin = $this->vyLvResolveFfmpegTranscodeBinary();
+                        if ($ffmpegBin === null) {
+                            $ffmpegBin = $this->vyLvResolveFfmpegBinary();
+                        }
                         if ($ffmpegBin === null) {
                             $ffmpegBin = !empty($GLOBALS['V_Y']['record']['ffmpeg_path'])
                                 ? $GLOBALS['V_Y']['record']['ffmpeg_path']
@@ -1817,18 +1917,31 @@ class LIVE_STREAM extends VY_LIVESTREAM_CORE
                         if ($audioBitrate < 64000) {
                             $audioBitrate = 128000;
                         }
+                        $canX264 = $this->vyLvFfmpegHasLibx264($ffmpegBin);
 
                         if (!strrpos($CurrOS, "Windows")) {
-                            $cmd =
-                                escapeshellarg($ffmpegBin)
-                                . ' -y -fflags +genpts -i '
-                                . escapeshellarg($audioFile)
-                                . ' -fflags +genpts -i '
-                                . escapeshellarg($videoFile)
-                                . ' -map 0:0 -map 1:0 -c:v copy -c:a aac -profile:a aac_low -ar 48000 -ac 2 -b:a '
-                                . $audioBitrate
-                                . ' -movflags +faststart '
-                                . escapeshellarg($mergedFile);
+                            if ($canX264) {
+                                $cmd =
+                                    escapeshellarg($ffmpegBin)
+                                    . ' -y -fflags +genpts -i '
+                                    . escapeshellarg($audioFile)
+                                    . ' -fflags +genpts -i '
+                                    . escapeshellarg($videoFile)
+                                    . ' -map 1:v:0 -map 0:a:0'
+                                    . $this->vyLvLiveMp4CfrEncodeArgs($audioBitrate)
+                                    . escapeshellarg($mergedFile);
+                            } else {
+                                $cmd =
+                                    escapeshellarg($ffmpegBin)
+                                    . ' -y -fflags +genpts -i '
+                                    . escapeshellarg($audioFile)
+                                    . ' -fflags +genpts -i '
+                                    . escapeshellarg($videoFile)
+                                    . ' -map 0:0 -map 1:0 -c:v copy -c:a aac -profile:a aac_low -ar 48000 -ac 2 -b:a '
+                                    . $audioBitrate
+                                    . ' -movflags +faststart -use_editlist 0 '
+                                    . escapeshellarg($mergedFile);
+                            }
                         } else {
                             $cmd =
                                 escapeshellarg($ffmpegBin)

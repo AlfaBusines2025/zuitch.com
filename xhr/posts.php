@@ -360,6 +360,115 @@ if ($f == 'posts') {
         }
         exit();
     }
+    if ($s == 'download_reel') {
+        $post_id = 0;
+        if (!empty($_GET['post_id']) && is_numeric($_GET['post_id'])) {
+            $post_id = (int) $_GET['post_id'];
+        } elseif (!empty($_POST['post_id']) && is_numeric($_POST['post_id'])) {
+            $post_id = (int) $_POST['post_id'];
+        }
+        if ($post_id < 1) {
+            header('HTTP/1.1 400 Bad Request');
+            header('Content-Type: application/json');
+            echo json_encode(array('status' => 400, 'errors' => 'missing_post_id'));
+            exit();
+        }
+        $story = Wo_PostData($post_id);
+        if (empty($story['id']) || empty($story['is_reel']) || (int) $story['is_reel'] !== 1) {
+            header('HTTP/1.1 404 Not Found');
+            header('Content-Type: application/json');
+            echo json_encode(array('status' => 404, 'errors' => 'reel_not_found'));
+            exit();
+        }
+        $viewer_id = 0;
+        if (!empty($wo['loggedin']) && !empty($wo['user']['user_id'])) {
+            $viewer_id = (int) $wo['user']['user_id'];
+        } elseif (!empty($wo['loggedin']) && !empty($wo['user']['id'])) {
+            $viewer_id = (int) $wo['user']['id'];
+        }
+        $is_owner = ($viewer_id > 0 && (int) $story['user_id'] === $viewer_id);
+        $is_admin = (function_exists('Wo_IsAdmin') && Wo_IsAdmin()) || (function_exists('Wo_IsModerator') && Wo_IsModerator());
+        $is_public = isset($story['postPrivacy']) && (string) $story['postPrivacy'] === '0';
+        if (!$is_public && !$is_owner && !$is_admin) {
+            header('HTTP/1.1 403 Forbidden');
+            header('Content-Type: application/json');
+            echo json_encode(array('status' => 403, 'errors' => 'forbidden'));
+            exit();
+        }
+
+        $rel = '';
+        if (!empty($story['postFile']) && is_string($story['postFile'])) {
+            $rel = $story['postFile'];
+            // strip absolute media URLs back to relative upload path when possible
+            if (strpos($rel, 'upload/') !== false) {
+                $rel = substr($rel, strpos($rel, 'upload/'));
+                $rel = preg_replace('/\?.*$/', '', $rel);
+            }
+        }
+        if ($rel === '' || strpos($rel, '_video') === false) {
+            header('HTTP/1.1 404 Not Found');
+            header('Content-Type: application/json');
+            echo json_encode(array('status' => 404, 'errors' => 'file_missing'));
+            exit();
+        }
+        $explode_video = explode('_video', $rel);
+        $base = $explode_video[0];
+        $candidates = array();
+        if (!empty($story['720p'])) {
+            $candidates[] = $base . '_video_720p_converted.mp4';
+        }
+        if (!empty($story['480p'])) {
+            $candidates[] = $base . '_video_480p_converted.mp4';
+        }
+        if (!empty($story['360p'])) {
+            $candidates[] = $base . '_video_360p_converted.mp4';
+        }
+        if (!empty($story['240p'])) {
+            $candidates[] = $base . '_video_240p_converted.mp4';
+        }
+        $candidates[] = $rel;
+        $root = dirname(__DIR__);
+        $full = '';
+        foreach ($candidates as $cand) {
+            $cand = ltrim(str_replace('\\', '/', (string) $cand), '/');
+            if ($cand === '' || strpos($cand, '..') !== false) {
+                continue;
+            }
+            $try = $root . '/' . $cand;
+            if (is_file($try) && is_readable($try) && filesize($try) > 128) {
+                $full = $try;
+                break;
+            }
+        }
+        if ($full === '') {
+            header('HTTP/1.1 404 Not Found');
+            header('Content-Type: application/json');
+            echo json_encode(array('status' => 404, 'errors' => 'local_file_missing'));
+            exit();
+        }
+
+        $filename = 'zuitch-reel-' . $post_id . '.mp4';
+        $size = (int) filesize($full);
+        header('Content-Type: video/mp4');
+        header('Content-Length: ' . $size);
+        /* Solo filename= (sin filename*): URLUtil.guessFileName de Android falla con filename* y guarda "requests.php". */
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: private, max-age=0, must-revalidate');
+        header('X-Content-Type-Options: nosniff');
+        if (function_exists('ob_get_level')) {
+            while (ob_get_level() > 0) {
+                @ob_end_clean();
+            }
+        }
+        $fp = fopen($full, 'rb');
+        if ($fp) {
+            fpassthru($fp);
+            fclose($fp);
+        } else {
+            readfile($full);
+        }
+        exit();
+    }
     if ($s == 'download_reel_preview') {
         $data = array(
             'status' => 400,
@@ -461,7 +570,7 @@ if ($f == 'posts') {
         }
         $debug['video_temp_file'] = $video_file;
 
-        if (isset($_FILES['reel_audio']['name']) && !empty($_FILES['reel_audio']['name'])) {
+        if (function_exists('Wo_CanUseReelAudio') && Wo_CanUseReelAudio() && isset($_FILES['reel_audio']['name']) && !empty($_FILES['reel_audio']['name'])) {
             $fileInfo = array(
                 'file'  => $_FILES["reel_audio"]["tmp_name"],
                 'name'  => $_FILES['reel_audio']['name'],
@@ -504,10 +613,26 @@ if ($f == 'posts') {
         $debug['render'] = $render_debug;
 
         if (!empty($preview_file)) {
+            $preview_file = ltrim(str_replace('\\', '/', (string) $preview_file), '/');
+            $dl_name = basename($preview_file);
+            if ($dl_name === '' || stripos($dl_name, '.mp4') === false) {
+                $dl_name = 'zuitch-reel-preview.mp4';
+            }
+            $dl_name = preg_replace('/[^a-zA-Z0-9._-]+/', '-', $dl_name);
+            $dl_qs = http_build_query(array(
+                'f' => 'posts',
+                's' => 'download_reel_preview_file',
+                'path' => $preview_file,
+                'hash_id' => isset($_POST['hash_id']) ? (string) $_POST['hash_id'] : '',
+            ));
+            /* PATH_INFO .../requests.php/NOMBRE.mp4?... : Android usa el último segmento si ignora Content-Disposition. */
+            $download_url = $wo['config']['site_url'] . '/requests.php/' . rawurlencode($dl_name) . '?' . $dl_qs;
             $data = array(
                 'status' => 200,
                 'url' => Wo_GetMedia($preview_file),
-                'filename' => basename($preview_file)
+                'download_url' => $download_url,
+                'filename' => $dl_name,
+                'rel' => $preview_file,
             );
             $debug['stage'] = 'ok';
         } else {
@@ -518,6 +643,54 @@ if ($f == 'posts') {
         header("Content-type: application/json");
         if ($want_debug) { $data['debug'] = $debug; }
         echo json_encode($data);
+        exit();
+    }
+    if ($s == 'download_reel_preview_file') {
+        /* Same-origin attachment: fuerza carpeta Descargas en móviles (blob+a[download] falla en WebView). */
+        if (Wo_CheckSession($hash_id) === false) {
+            header('HTTP/1.1 403 Forbidden');
+            header('Content-Type: application/json');
+            echo json_encode(array('status' => 403, 'errors' => 'session'));
+            exit();
+        }
+        $rel = isset($_GET['path']) ? (string) $_GET['path'] : (isset($_POST['path']) ? (string) $_POST['path'] : '');
+        $rel = ltrim(str_replace('\\', '/', $rel), '/');
+        $rel = preg_replace('/\?.*$/', '', $rel);
+        $ok_path = ($rel !== ''
+            && strpos($rel, '..') === false
+            && preg_match('#^upload/#', $rel)
+            && preg_match('/_preview_.*\\.mp4$/i', $rel));
+        $root = dirname(__DIR__);
+        $full = $ok_path ? ($root . '/' . $rel) : '';
+        if ($full === '' || !is_file($full) || !is_readable($full) || filesize($full) < 128) {
+            header('HTTP/1.1 404 Not Found');
+            header('Content-Type: application/json');
+            echo json_encode(array('status' => 404, 'errors' => 'preview_missing'));
+            exit();
+        }
+        $filename = preg_replace('/[^a-zA-Z0-9._-]+/', '-', basename($rel));
+        if ($filename === '' || stripos($filename, '.mp4') === false) {
+            $filename = 'zuitch-reel-preview.mp4';
+        }
+        $size = (int) filesize($full);
+        header('Content-Type: video/mp4');
+        header('Content-Length: ' . $size);
+        /* Solo filename= (sin filename*): Android URLUtil no parsea filename* y cae a "requests.php". */
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: private, max-age=0, must-revalidate');
+        header('X-Content-Type-Options: nosniff');
+        if (function_exists('ob_get_level')) {
+            while (ob_get_level() > 0) {
+                @ob_end_clean();
+            }
+        }
+        $fp = fopen($full, 'rb');
+        if ($fp) {
+            fpassthru($fp);
+            fclose($fp);
+        } else {
+            readfile($full);
+        }
         exit();
     }
     if ($s == 'insert_new_post') {
@@ -540,6 +713,7 @@ if ($f == 'posts') {
         $wo['add_watermark']   = true;
         $videoTitle            = null;
         $is_reel               = 0;
+        $reel_linked_sound_id  = 0;
         $wo['removeFromLocal'] = 0;
 
         // Opciones adicionales para el editor de Reels
@@ -767,7 +941,15 @@ if ($f == 'posts') {
             }
         }
         // Audio de fondo exclusivo del editor de Reels
-        if (isset($_FILES['reel_audio']['name']) && !empty($_FILES['reel_audio']['name'])) {
+        $reelCanUseAudio = function_exists('Wo_CanUseReelAudio') && Wo_CanUseReelAudio();
+        if ($reelCanUseAudio && !empty($_POST['reel_sound_id']) && is_numeric($_POST['reel_sound_id'])) {
+            $picked = Wo_ReelSoundById((int) $_POST['reel_sound_id']);
+            if (!empty($picked['id']) && !empty($picked['file'])) {
+                $reel_audio_path = $picked['file'];
+                $reel_linked_sound_id = (int) $picked['id'];
+            }
+        }
+        if ($reelCanUseAudio && $reel_linked_sound_id === 0 && isset($_FILES['reel_audio']['name']) && !empty($_FILES['reel_audio']['name'])) {
             if ($_FILES['reel_audio']['size'] > $wo['config']['maxUpload']) {
                 $errors = str_replace('{file_size}', Wo_SizeUnits($wo['config']['maxUpload']), $wo['lang']['file_too_big']);
             } else if (Wo_IsFileAllowed($_FILES['reel_audio']['name']) == false) {
@@ -783,6 +965,15 @@ if ($f == 'posts') {
                 $media = Wo_ShareFile($fileInfo);
                 if (!empty($media)) {
                     $reel_audio_path = $media['filename'];
+                    $uploadTitle = pathinfo((string) $_FILES['reel_audio']['name'], PATHINFO_FILENAME);
+                    $uploadTitle = trim(str_replace(array('_', '-'), ' ', $uploadTitle));
+                    $reel_linked_sound_id = Wo_ReelSoundCreate(array(
+                        'title' => $uploadTitle,
+                        'file' => $media['filename'],
+                        'source' => 'upload',
+                        'user_id' => (int) $wo['user']['user_id'],
+                        'author_name' => '',
+                    ));
                 }
             }
         }
@@ -1190,6 +1381,9 @@ if ($f == 'posts') {
             exit();
         }
         if (!empty($id)) {
+            if ($is_reel == 1 && !empty($reel_linked_sound_id)) {
+                Wo_ReelAudioAttachToPost($id, $reel_linked_sound_id);
+            }
             if ($is_reel == 1) {
                 $db->where('name','have_reels')->update(T_CONFIG,['value' => 1]);
                 if (function_exists('Wo_RegisterUserAuditLog')) {
@@ -1641,10 +1835,21 @@ if ($f == 'posts') {
                         exit();
                     }
                 }
-                $updatePost = Wo_UpdatePost(array(
-                    'post_id' => $_POST['post_id'],
-                    'text' => $_POST['text']
-                ));
+                $is_reel_caption = (!empty($post->is_reel) && (int) $post->is_reel === 1)
+                    || (!empty($post->videoTitle) && empty($post->postText));
+                if ($is_reel_caption && !empty($_POST['text'])) {
+                    $reel_title = Wo_Secure($_POST['text'], 1);
+                    $db->where('id', $post_id)->update(T_POSTS, array(
+                        'videoTitle' => $reel_title
+                    ));
+                    $safe_title = htmlspecialchars($reel_title, ENT_QUOTES, 'UTF-8');
+                    $updatePost = '<b data-translate-text="' . $post_id . '"> ' . $safe_title . '</b><br><span data-translate-text="' . $post_id . '"> </span>';
+                } else {
+                    $updatePost = Wo_UpdatePost(array(
+                        'post_id' => $_POST['post_id'],
+                        'text' => $_POST['text']
+                    ));
+                }
                 // Optional contact CTAs: only persist valid formats (no checkboxes)
                 $cta_whatsapp = '';
                 $cta_email = '';

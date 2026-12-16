@@ -175,6 +175,7 @@ RewriteRule ^status/create(/?|)$ index.php?link1=create-status [NC,QSA]
 RewriteRule ^more-status(/?|)$ index.php?link1=more-status [NC,QSA]
 
 # *** REELS ***
+RewriteRule ^audio/([0-9]+)$ index.php?link1=reel-audio&id=$1 [NC,QSA]
 RewriteRule ^reels(/?|)$ index.php?link1=reels [NC,QSA]
 RewriteRule ^reels-editor(/?|)$ index.php?link1=reels-editor [NC,QSA]
 RewriteRule ^reels/([A-Za-z0-9_-]+)$ index.php?link1=reels&id=$1 [NC,QSA]

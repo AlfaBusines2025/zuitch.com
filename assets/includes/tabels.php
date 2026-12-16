@@ -153,6 +153,7 @@ define('T_USER_ACTIVITY_LOG', 'Wo_User_Activity_Log');
 define('T_ZUITCH_AI_CHATS', 'Wo_ZuitchAi_Chats');
 define('T_ZUITCH_AI_MESSAGES', 'Wo_ZuitchAi_Messages');
 define('T_ZUITCH_AI_RATINGS', 'Wo_ZuitchAi_Ratings');
+define('T_REEL_SOUNDS', 'Wo_Reel_Sounds');
 // define('T_COUNTRIES_ADS', 'Wo_CountriesAds');
 
 ?>

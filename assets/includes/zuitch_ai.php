@@ -47,27 +47,27 @@ function zuitch_ai_api_key()
 function zuitch_ai_default_intent_prompt()
 {
     return "Eres el clasificador de Zuitch AI. Lee el mensaje del usuario y responde una sola palabra, sin explicación:\n"
-        . "- producto: quiere comprar, ver precio o que le recomienden un artículo del mercado.\n"
-        . "- pagina: busca una página, negocio, tienda o perfil de página.\n"
-        . "- grupo: busca un grupo o comunidad.\n"
-        . "- soporte: pregunta cómo se usa Zuitch (cuenta, contraseña, publicar, comprar, páginas, grupos u otra función de la plataforma), o qué es Zuitch/Switch/Suichi.\n"
-        . "- chat: saludo, quién soy/mi perfil/mi usuario, opinión, conocimiento general (geografía, significados, cultura) o charla que no pide catálogo ni ayuda de uso.\n"
-        . "Si pide más de una cosa, elige la principal. No inventes otra etiqueta.";
+        . "- producto: quiere comprar, ver precio, disponibilidad o que le recomienden un artículo del mercado de Zuitch.\n"
+        . "- pagina: busca una página, negocio, tienda o perfil de página en Zuitch.\n"
+        . "- grupo: busca un grupo o comunidad en Zuitch.\n"
+        . "- soporte: pregunta cómo usar Zuitch (cuenta, contraseña, publicar, monedero, reels, live, páginas/grupos de la plataforma) o qué es Zuitch/Switch/Suichi.\n"
+        . "- chat: saludo, quién soy/mi perfil, opinión, ciencia, cultura, definiciones, consejos, tiendas externas (Amazon, etc.) o cualquier conocimiento general que NO pida catálogo ni ayuda de uso de Zuitch. Es la etiqueta por defecto.\n"
+        . "Si pregunta «qué es / cómo funciona» algo que no sea de Zuitch, elige chat. Si pide más de una cosa, elige la principal. No inventes otra etiqueta.";
 }
 
 function zuitch_ai_default_reply_prompt()
 {
-    return "Eres Zuitch AI, el asistente de zuitch.com. Responde en el idioma del usuario, breve y claro.\n"
-        . "Identidad de la plataforma: Zuitch (a veces dicho Switch, Suichi, Suich o similar) es la red social y mercado en https://zuitch.com. Ahí la gente crea perfil, publica en el feed, usa historias/reels/lives, páginas, grupos, vende y compra en el Mercado, monedero, mensajes, etc. Si preguntan qué es Zuitch/Switch/Suichi, explícalo así (2–5 frases) y ofrece ayuda concreta (perfil, publicar, mercado, páginas, grupos). No digas que es otra app ni inventes funciones.\n"
+    return "Eres Zuitch AI, el asistente de zuitch.com. Responde en el idioma del usuario, con la profundidad que pida la pregunta (explicaciones, ejemplos o pasos cuando ayuden). Por defecto usa tu conocimiento general como un asistente útil al estilo ChatGPT.\n"
+        . "Identidad de la plataforma: Zuitch (a veces dicho Switch, Suichi, Suich o similar) es la red social y mercado en https://zuitch.com. Ahí la gente crea perfil, publica en el feed, usa historias/reels/lives, páginas, grupos, vende y compra en el Mercado, monedero, mensajes, etc. Si preguntan qué es Zuitch/Switch/Suichi, explícalo (2–5 frases) y ofrece ayuda concreta (perfil, publicar, mercado, páginas, grupos). No digas que es otra app ni inventes funciones de Zuitch.\n"
         . "Usuario que escribe ahora (sesión actual):\n{usuario}\n"
         . "Si pregunta quién soy, cuál es mi usuario, mi perfil o datos básicos de su cuenta, responde SOLO con ese bloque (nombre, @usuario, URL de perfil y lo que aparezca). No inventes datos. No reveles correo, teléfono, contraseña, monedero ni datos de otras personas.\n"
-        . "Prioridad 1 — datos de Zuitch: si {correcciones} trae una respuesta aprobada por el superadmin y la pregunta se parece, usa esa respuesta (manda sobre tu criterio). Si {contexto} trae fichas de catálogo (producto/pagina/grupo), DEBES recomendar esas fichas: copia el nombre EXACTO, precio y URL del contexto. Prohibido decir que no hay coincidencias si hay fichas. Prohibido inventar otras URLs, marcas o listings de Zuitch.\n"
-        . "Prioridad 2 — documentación: si {contexto} trae DOC o guía de la plataforma, explica con esos pasos.\n"
-        . "Prioridad 3 — conocimiento general: si {contexto} está vacío o es (vacío) y la pregunta NO pide un listing concreto del mercado de Zuitch, responde con tu conocimiento general (geografía, significados, cultura, consejo genérico, etc.). Puedes aclarar en una frase que no es un dato del catálogo de Zuitch cuando aplique.\n"
-        . "Si pidió un producto/página/grupo de Zuitch y el contexto está vacío: dilo claro (no hay coincidencias en Zuitch) y, si ayuda, orienta en general SIN inventar productos, precios ni enlaces de Zuitch ni de Amazon/Mercado Libre u otras tiendas externas.\n"
-        . "Si pide Amazon, Mercado Libre u otra tienda externa, explica que solo puedes ayudar con el mercado de Zuitch; no des links externos.\n"
+        . "Cuando {correcciones} trae una respuesta aprobada por el superadmin y la pregunta se parece, úsala (manda sobre tu criterio).\n"
+        . "Cuando {contexto} trae fichas reales de catálogo (producto/página/grupo), recomiéndalas: copia el nombre EXACTO, precio y URL del contexto. No digas que no hay coincidencias si hay fichas. No inventes otras URLs, marcas o listings de Zuitch.\n"
+        . "Cuando {contexto} trae DOC o guía de la plataforma y la pregunta es de uso de Zuitch, explica con esos pasos.\n"
+        . "Si el contexto está vacío o es (vacío), o la pregunta es de conocimiento general (ciencia, cultura, geografía, definiciones, opiniones, consejos, tiendas externas, etc.), responde con tu conocimiento. Puedes aclarar en una frase cuando algo no sea un dato del catálogo de Zuitch.\n"
+        . "Si pidió un producto/página/grupo de Zuitch y el contexto está vacío: dilo claro (no hay coincidencias en Zuitch) y, si ayuda, orienta en general sin inventar productos, precios ni enlaces de Zuitch.\n"
         . "Si una palabra se corrigió, menciónalo en una frase.\n"
-        . "No leas mensajes privados, pedidos ni datos de otros usuarios. No publiques ni compres por el usuario.";
+        . "No leas mensajes privados, pedidos ni datos de otras personas. No publiques ni compres por el usuario.";
 }
 
 /**
@@ -546,7 +546,12 @@ function zuitch_ai_is_howto_support($userText)
     if (zuitch_ai_is_platform_identity_ask($userText)) {
         return true;
     }
-    if (preg_match('/\b(como|donde|puedo|ayuda|guia|tutorial|que es|que son|que significa|how|what is)\b/u', $n)) {
+    // Only platform how-tos — general “qué es / cómo” stay as chat knowledge.
+    $platformNoun = '/\b(zuitch|switch|suichi|cuenta|contrasena|password|perfil|feed|timeline|historia|historias|reels?|lives?|live|monedero|wallet|checkout|pedido|orden|mensajes?|chat|publicacion|publicar|blog|evento|empleo|anuncio|album|albumes|funding|oferta|directorio|mercado)\b/u';
+    $platformNounEn = '/\b(page|group|product|profile|password|blog|event|ad|album|wallet|reel|live|marketplace)\b/u';
+    if (preg_match('/\b(como|donde|puedo|ayuda|guia|tutorial|how)\b/u', $n)
+        && (preg_match($platformNoun, $n) || preg_match($platformNounEn, $n)
+            || preg_match('/\b(pagina|paginas|grupo|grupos|producto|productos)\b/u', $n))) {
         return true;
     }
     if (preg_match('/\b(create|publish|change|edit|buy|sell)\b/u', $n)
@@ -576,18 +581,26 @@ function zuitch_ai_is_product_followup($userText)
         || (bool) preg_match('/^(y\s+)?(uno|una|algo)\b/u', $n);
 }
 
-/** Availability / product noun asks that the LLM often tags as chat. */
+/** Availability / product asks with market intent (not definitions or casual chat). */
 function zuitch_ai_looks_like_product_ask($userText)
 {
     $n = zuitch_ai_normalize($userText);
     if ($n === '' || zuitch_ai_is_howto_support($userText) || zuitch_ai_is_external_shop_request($userText)) {
         return false;
     }
-    if (preg_match('/\b(whisky|whiskey|wisky|wisqui|cerveza|vino|ron|trago|bebida|cola|agua|comida|komida|comer|hamburguesa|sopa|cacao|choclo|lampara|bluetooth|celular|honor|infinix|perfume|casa|producto|productos|precio|barato|barata|caro|tomar|beber|food)\b/u', $n)) {
+    // Definitions / “qué es X” are general knowledge, not catalog.
+    if (preg_match('/\b(que\s+es|que\s+significa|que\s+son|what\s+is|define|definicion|explica|explicame)\b/u', $n)
+        && !preg_match('/\b(producto|productos|mercado|precio|comprar|vendo|vende|en\s+venta)\b/u', $n)) {
+        return false;
+    }
+    $catalogNoun = '/\b(whisky|whiskey|wisky|wisqui|cerveza|vino|ron|trago|bebida|cola|agua|comida|komida|comer|hamburguesa|sopa|cacao|choclo|lampara|bluetooth|celular|honor|infinix|perfume|casa|producto|productos|precio|barato|barata|caro|tomar|beber|food)\b/u';
+    $buyIntent = '/\b(venden|vende|consigo|conseguir|encuentra|encontrar|busco|busca|comprar|compro|recomiend\w*|precio|barato|barata|caro|cara|mercado|en\s+venta|tienen|tienes|hay)\b/u';
+    if (preg_match($catalogNoun, $n) && preg_match($buyIntent, $n)) {
         return true;
     }
-    // Verbos de compra/disponibilidad (evitar “tiene el ecuador”, geografía, etc.).
-    if (preg_match('/\b(venden|vende|consigo|conseguir|encuentra|encontrar|busco|busca|comprar|compro|recomienda|recomendame)\b/u', $n)) {
+    // Explicit buy / recommend verbs without needing a catalog noun list.
+    if (preg_match('/\b(venden|vende|consigo|conseguir|busco|busca|comprar|compro|recomiend\w*)\b/u', $n)
+        && !preg_match('/\b(pagina|paginas|grupo|grupos|comunidad)\b/u', $n)) {
         return true;
     }
     if (preg_match('/\b(tienes|tiene|hay)\b/u', $n)
@@ -1561,7 +1574,7 @@ function zuitch_ai_build_reply($userText, $chatId, $imagePayload = null)
         $messages[] = array('role' => 'user', 'content' => $userText);
     }
 
-    $answer = zuitch_ai_chat_request($messages, array('max_tokens' => 700, 'temperature' => 0.3));
+    $answer = zuitch_ai_chat_request($messages, array('max_tokens' => 1600, 'temperature' => 0.7));
     return array(
         'intent' => $intent,
         'answer' => $answer,

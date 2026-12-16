@@ -123,6 +123,11 @@ if ($f == 'live_client_log') {
             'live_camera_flip_release',
             'live_camera_flip_click',
             'live_camera_flip_ok',
+            'live_health_tick',
+            'live_visibility',
+            'live_preview_play_fail',
+            'live_stop_enter',
+            'dbg_client_rec_start',
         ), true);
         if (!$forceKeep && !$always) {
             continue;
@@ -163,11 +168,23 @@ if ($f == 'live_client_log') {
                 ));
             }
             // #region agent log
-            /* Dual-write flip/debug events for Cursor session cadeb8 (mobile cannot reach localhost:7513). */
-            if (strpos($type, 'live_camera_flip') === 0 || $type === 'live_golive') {
-                $dbgPath = dirname(dirname(__DIR__)) . '/.cursor/debug-cadeb8.log';
+            /* Dual-write freeze/recording events for Cursor session 2eef4d (mobile cannot reach localhost). */
+            $dbg2Types = array(
+                'live_golive' => 1,
+                'live_stop' => 1,
+                'live_stop_enter' => 1,
+                'live_health_tick' => 1,
+                'live_visibility' => 1,
+                'live_preview_play_fail' => 1,
+                'live_client_rec_upload' => 1,
+                'dbg_client_rec_start' => 1,
+                'live_cam_proxy_start' => 1,
+                'live_pagehide_stop' => 1,
+            );
+            if (isset($dbg2Types[$type]) || strpos($type, 'live_camera_flip') === 0) {
+                $dbgPath = dirname(dirname(__DIR__)) . '/.cursor/debug-2eef4d.log';
                 $dbgRow = array(
-                    'sessionId' => 'cadeb8',
+                    'sessionId' => '2eef4d',
                     'timestamp' => (int) round(microtime(true) * 1000),
                     'location' => 'live_client_log.php',
                     'message' => $type,

@@ -2090,6 +2090,254 @@ function Wo_SaveReelPost(post_id) {
   });
 }
 
+/**
+ * Descarga de reel: en Android WebView blob/<a download> no guarda el archivo.
+ * WebView → URL attachment vía bridge o iframe; navegador → fetch + share/blob.
+ */
+function ZuitchDownloadReel(btnOrPostId) {
+  var btn = null;
+  var postId = '';
+  if (btnOrPostId && typeof btnOrPostId === 'object' && btnOrPostId.nodeType) {
+    btn = btnOrPostId;
+    postId = btn.getAttribute('data-post-id') || '';
+  } else {
+    postId = String(btnOrPostId || '');
+  }
+  if (!postId) {
+    return;
+  }
+  if (btn && btn.getAttribute('data-busy') === '1') {
+    return;
+  }
+  if (btn) {
+    btn.setAttribute('data-busy', '1');
+  }
+
+  var toastEl = null;
+  var toastTimer = null;
+  function showToast(msg, isError) {
+    try {
+      if (!toastEl) {
+        toastEl = document.getElementById('zuitch-reel-download-toast');
+        if (!toastEl) {
+          toastEl = document.createElement('div');
+          toastEl.id = 'zuitch-reel-download-toast';
+          toastEl.setAttribute('style', 'position:fixed;left:12px;right:12px;bottom:max(72px,env(safe-area-inset-bottom));z-index:2147483646;padding:12px 14px;border-radius:10px;font:600 14px/1.35 system-ui,-apple-system,sans-serif;text-align:center;box-shadow:0 4px 18px rgba(0,0,0,.35);pointer-events:none;');
+          document.body.appendChild(toastEl);
+        }
+      }
+      toastEl.style.background = isError ? '#b71c1c' : '#1b5e20';
+      toastEl.style.color = '#fff';
+      toastEl.textContent = String(msg || '');
+      toastEl.style.display = 'block';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () {
+        if (toastEl) {
+          toastEl.style.display = 'none';
+        }
+      }, 2800);
+    } catch (eT) {}
+  }
+
+  function clearBusy() {
+    if (btn) {
+      btn.setAttribute('data-busy', '0');
+    }
+  }
+
+  function getHash() {
+    var hash = '';
+    try {
+      if (window.jQuery && $('.main_session').length) {
+        hash = $('.main_session').val() || '';
+      } else if (typeof wo_hash !== 'undefined' && wo_hash) {
+        hash = wo_hash;
+      }
+    } catch (eH) {}
+    return hash;
+  }
+
+  function buildDownloadUrl() {
+    var base = (typeof Wo_Ajax_Requests_File === 'function' ? Wo_Ajax_Requests_File() : '');
+    if (!base) {
+      return '';
+    }
+    var hash = getHash();
+    var fileHint = 'zuitch-reel-' + postId + '.mp4';
+    var qs = 'f=posts&s=download_reel&post_id=' + encodeURIComponent(postId) + (hash ? '&hash_id=' + encodeURIComponent(hash) : '');
+    /* PATH_INFO .mp4: Android DownloadManager usa el último segmento si falla Content-Disposition. */
+    var url = String(base).replace(/\?.*$/, '').replace(/\/$/, '') + '/' + encodeURIComponent(fileHint) + '?' + qs;
+    try {
+      if (/^https?:\/\//i.test(url)) {
+        return url;
+      }
+      var a = document.createElement('a');
+      a.href = url;
+      return a.href;
+    } catch (eAbs) {
+      return url;
+    }
+  }
+
+  function isAndroidWebviewDownload() {
+    try {
+      if (window.__woReelsAndroidWebview) {
+        return true;
+      }
+      if (typeof window.__ZUITCH_ANDROID_WEBVIEW !== 'undefined' && window.__ZUITCH_ANDROID_WEBVIEW) {
+        return true;
+      }
+      if (typeof window.ZuitchAppBridge !== 'undefined' && window.ZuitchAppBridge) {
+        return true;
+      }
+      var ua = navigator.userAgent || '';
+      if (/Android/i.test(ua) && /\bwv\b/i.test(ua)) {
+        return true;
+      }
+    } catch (eD) {}
+    return false;
+  }
+
+  function openViaBridge(url) {
+    try {
+      var b = window.ZuitchAppBridge;
+      if (!b) {
+        return false;
+      }
+      if (typeof b.openUrl === 'function') {
+        b.openUrl(url);
+        return true;
+      }
+      if (typeof b.openExternal === 'function') {
+        b.openExternal(url);
+        return true;
+      }
+      if (typeof b.openExternalUrl === 'function') {
+        b.openExternalUrl(url);
+        return true;
+      }
+    } catch (eB) {}
+    return false;
+  }
+
+  function openViaIframe(url) {
+    try {
+      var iframe = document.createElement('iframe');
+      iframe.setAttribute('aria-hidden', 'true');
+      iframe.style.cssText = 'display:none;width:0;height:0;border:0;position:absolute;left:-9999px;';
+      iframe.src = url;
+      document.body.appendChild(iframe);
+      setTimeout(function () {
+        try {
+          if (iframe.parentNode) {
+            iframe.parentNode.removeChild(iframe);
+          }
+        } catch (eRm) {}
+      }, 60000);
+      return true;
+    } catch (eI) {
+      return false;
+    }
+  }
+
+  function triggerBlobDownload(blob, fileName) {
+    var file = null;
+    try {
+      file = new File([blob], fileName, { type: blob.type || 'video/mp4' });
+    } catch (eF) {
+      file = null;
+    }
+    var shareData = { files: file ? [file] : undefined, title: 'Zuitch', text: 'Reel Zuitch' };
+    if (file && navigator.canShare && navigator.canShare(shareData)) {
+      return navigator.share(shareData).catch(function () {
+        var obj = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = obj;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () {
+          URL.revokeObjectURL(obj);
+        }, 2500);
+      });
+    }
+    var obj = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = obj;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () {
+      URL.revokeObjectURL(obj);
+    }, 2500);
+    return Promise.resolve();
+  }
+
+  function mapErrorMessage(status, errCode) {
+    if (status === 403 || errCode === 'forbidden') {
+      return 'No tienes permiso para descargar este reel.';
+    }
+    if (errCode === 'local_file_missing' || errCode === 'file_missing' || status === 404) {
+      return 'El video no está disponible para descargar.';
+    }
+    return 'No se pudo descargar el reel. Intenta de nuevo.';
+  }
+
+  var url = buildDownloadUrl();
+  var fileName = 'zuitch-reel-' + postId + '.mp4';
+  if (!url) {
+    showToast('No se pudo iniciar la descarga.', true);
+    clearBusy();
+    return;
+  }
+
+  if (isAndroidWebviewDownload()) {
+    showToast('Descargando reel…', false);
+    if (openViaBridge(url) || openViaIframe(url)) {
+      clearBusy();
+      return;
+    }
+    showToast('No se pudo abrir la descarga.', true);
+    clearBusy();
+    return;
+  }
+
+  fetch(url, {
+    credentials: 'same-origin',
+    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+  }).then(function (r) {
+    if (!r.ok) {
+      return r.text().then(function (txt) {
+        var errCode = '';
+        try {
+          var j = JSON.parse(txt);
+          errCode = (j && j.errors) ? String(j.errors) : '';
+        } catch (eJ) {}
+        throw { status: r.status, errCode: errCode };
+      });
+    }
+    return r.blob();
+  }).then(function (blob) {
+    return triggerBlobDownload(blob, fileName).then(function () {
+      showToast('Reel descargado.', false);
+    });
+  }).catch(function (err) {
+    var status = err && err.status ? err.status : 0;
+    var errCode = err && err.errCode ? err.errCode : '';
+    try {
+      if (window.ZuitchReelsDebug) {
+        window.ZuitchReelsDebug.warn('download_reel failed', { postId: postId, status: status, errCode: errCode });
+      }
+    } catch (e) {}
+    showToast(mapErrorMessage(status, errCode), true);
+  }).then(function () {
+    clearBusy();
+  });
+}
+window.ZuitchDownloadReel = ZuitchDownloadReel;
+
 // report post
 function Wo_ReportPost(post_id) {
   var post = $('#post-' + post_id);

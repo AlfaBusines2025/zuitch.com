@@ -1,6 +1,9 @@
 <?php
 $reels_list_second_btn = !empty($wo['reels_ui_second_post_button']) ? $wo['reels_ui_second_post_button'] : $wo['config']['second_post_button'];
 ?>
+<style>
+.story-img { position: relative; }
+</style>
 <div class="reels_list {{CLASS}}" data-id="{{ID}}" data-reel-url="{{URL}}">
    <div class="lightbox-content post wo_imagecombo_lbox lightpost-{{STORY id}} wo_reels_cont" id="post-{{STORY id}}" data-post-id="{{STORY id}}" data-type="reels">
       <div class="story-img reels-img">
@@ -22,10 +25,6 @@ $reels_list_second_btn = !empty($wo['reels_ui_second_post_button']) ? $wo['reels
             <div class="reels-draggable-inner" style="display: table-cell;vertical-align: middle;">
                {{VIDEO}}
             </div>
-            <?php
-                $wo['cta_render_mode'] = 'overlay';
-                include dirname(__DIR__) . '/story/includes/page-ctas.phtml';
-            ?>
          </div>
       </div>
       <div class="comment-section reels-section">

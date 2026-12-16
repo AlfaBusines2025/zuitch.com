@@ -126,10 +126,11 @@ if ($wo_reel_is_reel_view && !empty($wo_reel_view_tags)) { ?>
                 <a class="user-avatar" title="<?php echo $wo['story']['publisher']['name']?>" href="<?php echo $wo['story']['publisher']['url']?>" data-ajax="?link1=timeline&u=<?php echo $wo['story']['publisher']['username']?>">
                 <img src="<?php echo $wo['story']['publisher']['avatar']?>" alt="<?php echo $wo['story']['publisher']['name']?> Profile Picture" >
                 </a>
-				<!-- Descargar reel (antes de guardar) -->
+				<!-- Descargar / compartir reel (blob con nombre limpio) -->
 				<div class="pointer reels-download-btn"
 					 title="Descargar"
-					 onclick="event.stopPropagation();(function(){var vid=document.getElementById('video--<?php echo $wo['media']['storyId']; ?>');var url='';if(vid){url=vid.currentSrc||vid.src||'';}if(!url){url='<?php echo $wo['story']['filename']; ?>';}if(!url) return;var ext='mp4';try{var m=String(url).match(/\\.([a-zA-Z0-9]+)(?:\\?|#|$)/);if(m&&m[1]) ext=m[1];}catch(e){}var a=document.createElement('a');a.href=url;a.download='reel-<?php echo $wo['story']['id']; ?>.'+ext;document.body.appendChild(a);a.click();a.remove();})();">
+					 data-post-id="<?php echo (int) $wo['story']['id']; ?>"
+					 onclick="event.stopPropagation();if(typeof ZuitchDownloadReel==='function'){ZuitchDownloadReel(this);}">
 					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
 						<path d="M5 20h14v-2H5v2zm7-18v10l4-4 1 1-6 6-6-6 1-1 4 4V2h2z"></path>
 					</svg>
@@ -203,10 +204,56 @@ if ($wo_reel_is_reel_view && !empty($wo_reel_view_tags)) { ?>
                     <svg xmlns="http://www.w3.org/2000/svg" class="feather-thumbs-down" width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9M12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17M12,4.5C7,4.5 2.73,7.61 1,12C2.73,16.39 7,19.5 12,19.5C17,19.5 21.27,16.39 23,12C21.27,7.61 17,4.5 12,4.5Z"></path></svg>
                     <p id="video-views-count-<?php echo $wo['story']['id'];?>"><?php echo $wo['story']['videoViews'] ?></p>
                 </div>
+                <?php
+                $reel_sound_rail_id = !empty($wo['story']['reel_sound_id']) ? (int) $wo['story']['reel_sound_id'] : 0;
+                if ($reel_sound_rail_id > 0 && function_exists('Wo_ReelSoundById')) {
+                    $reel_sound_rail = Wo_ReelSoundById($reel_sound_rail_id);
+                    if (!empty($reel_sound_rail['id'])) {
+                        $reel_sound_rail_url = Wo_SeoLink('index.php?link1=reel-audio&id=' . (int) $reel_sound_rail['id']);
+                        $reel_sound_art = function_exists('Wo_ReelSoundArtworkUrl') ? Wo_ReelSoundArtworkUrl($reel_sound_rail) : '';
+                        $reel_sound_title = !empty($reel_sound_rail['title']) ? $reel_sound_rail['title'] : 'Audio';
+                        ?>
+                <a class="reel-sound-icon<?php echo $reel_sound_art !== '' ? ' reel-sound-icon--art' : ''; ?>"
+                   href="<?php echo htmlspecialchars($reel_sound_rail_url, ENT_QUOTES, 'UTF-8'); ?>"
+                   title="<?php echo htmlspecialchars($reel_sound_title, ENT_QUOTES, 'UTF-8'); ?>"
+                   aria-label="<?php echo htmlspecialchars($reel_sound_title, ENT_QUOTES, 'UTF-8'); ?>"
+                   onclick="event.stopPropagation();">
+                    <?php if ($reel_sound_art !== '') { ?>
+                    <img src="<?php echo htmlspecialchars($reel_sound_art, ENT_QUOTES, 'UTF-8'); ?>" alt="" loading="lazy" decoding="async">
+                    <?php } else { ?>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"></path>
+                    </svg>
+                    <?php } ?>
+                </a>
+                        <?php
+                    }
+                }
+                ?>
             </div>
         </div>
     </div>
 
+	<?php
+	$lb_reels_read_more = !empty($wo['lang']['read_more']) ? $wo['lang']['read_more'] : 'Ver más';
+	$lb_reels_read_less = !empty($wo['lang']['read_less']) ? $wo['lang']['read_less'] : 'Ver menos';
+	$lb_reels_title = trim((string)($wo['story']['videoTitle'] ?? ''));
+	$lb_reels_use_post_html = ($lb_reels_title === '' && !empty($wo['story']['postText']));
+	$lb_reels_caption_html = $lb_reels_use_post_html ? (string) $wo['story']['postText'] : htmlspecialchars($lb_reels_title, ENT_QUOTES, 'UTF-8');
+	$lb_reels_caption_plain = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($lb_reels_caption_html), ENT_QUOTES, 'UTF-8')));
+	if (function_exists('mb_strlen')) {
+		$lb_reels_caption_len = mb_strlen($lb_reels_caption_plain, 'UTF-8');
+	} else {
+		$lb_reels_caption_len = strlen($lb_reels_caption_plain);
+	}
+	$lb_reels_caption_long = ($lb_reels_caption_len > 85);
+	if (function_exists('mb_substr')) {
+		$lb_reels_caption_preview_plain = $lb_reels_caption_long ? mb_substr($lb_reels_caption_plain, 0, 85, 'UTF-8') : $lb_reels_caption_plain;
+	} else {
+		$lb_reels_caption_preview_plain = $lb_reels_caption_long ? substr($lb_reels_caption_plain, 0, 85) : $lb_reels_caption_plain;
+	}
+	$lb_reels_has_caption = ($lb_reels_caption_len > 0);
+	?>
 	<div class="video-post-text-overlay lb-reels-caption-overlay">
 		<div class="lb-reels-caption__author">
 			<a href="<?php echo $wo['story']['publisher']['url']; ?>"
@@ -214,20 +261,24 @@ if ($wo_reel_is_reel_view && !empty($wo_reel_view_tags)) { ?>
 			   data-ajax="?link1=timeline&u=<?php echo $wo['story']['publisher']['username']; ?>"
 			   onclick="event.stopPropagation();"><?php echo $wo['story']['publisher']['name']; ?></a>
 		</div>
-		<?php
-		$lb_reels_title = trim((string)($wo['story']['videoTitle'] ?? ''));
-		$lb_reels_use_post_html = ($lb_reels_title === '' && !empty($wo['story']['postText']));
-		if ($lb_reels_title !== '' || $lb_reels_use_post_html) { ?>
-		<div class="lb-reels-caption__text">
-			<p><?php
-				if ($lb_reels_use_post_html) {
-					echo $wo['story']['postText'];
-				} else {
-					echo htmlspecialchars($lb_reels_title, ENT_QUOTES, 'UTF-8');
-				}
-			?></p>
+		<?php if ($lb_reels_has_caption) { ?>
+		<div class="lb-reels-caption__text<?php echo $lb_reels_caption_long ? '' : ' lb-reels-caption__text--short'; ?>">
+			<?php if ($lb_reels_caption_long) { ?>
+			<div class="lb-reels-caption__preview"><?php echo htmlspecialchars($lb_reels_caption_preview_plain, ENT_QUOTES, 'UTF-8'); ?></div>
+			<div class="lb-reels-caption__full"><?php echo $lb_reels_use_post_html ? $wo['story']['postText'] : htmlspecialchars($lb_reels_title, ENT_QUOTES, 'UTF-8'); ?></div>
+			<button type="button" class="lb-reels-caption__more"
+					data-more="<?php echo htmlspecialchars($lb_reels_read_more, ENT_QUOTES, 'UTF-8'); ?>"
+					data-less="<?php echo htmlspecialchars($lb_reels_read_less, ENT_QUOTES, 'UTF-8'); ?>"
+					onclick="event.stopPropagation();var w=this.closest('.lb-reels-caption__text');if(!w)return;w.classList.toggle('is-expanded');this.textContent=w.classList.contains('is-expanded')?this.getAttribute('data-less'):this.getAttribute('data-more');"><?php echo htmlspecialchars($lb_reels_read_more, ENT_QUOTES, 'UTF-8'); ?></button>
+			<?php } else { ?>
+			<div class="lb-reels-caption__full lb-reels-caption__full--static"><?php echo $lb_reels_use_post_html ? $wo['story']['postText'] : htmlspecialchars($lb_reels_title, ENT_QUOTES, 'UTF-8'); ?></div>
+			<?php } ?>
 		</div>
 		<?php } ?>
+		<?php
+			$wo['cta_render_mode'] = 'overlay';
+			include dirname(__DIR__) . '/story/includes/page-ctas.phtml';
+		?>
 	</div>
 <?php } ?>
 

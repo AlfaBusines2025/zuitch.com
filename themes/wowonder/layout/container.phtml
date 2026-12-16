@@ -8,6 +8,9 @@
   <meta name="description" content="<?php echo $wo['description']; ?>">
   <meta name="keywords" content="<?php echo $wo['keywords']; ?>">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <?php if (!empty($wo['config']['native_ios_timeline_url'])) { ?>
+  <meta name="apple-itunes-app" content="app-id=6759182040">
+  <?php } ?>
   <meta name="facebook-domain-verification" content="98f7eo7nyhd46z5wwbd1wd5ta731ja" />
   <meta name="pinterest-rich-pin" content="false" />
   <?php
@@ -230,6 +233,16 @@
       a.contact.btn.zuitch-product-wa,button.contact.btn.zuitch-product-wa{color:#fff!important;background:#02806B!important;border-color:#02806B!important;}
       a.contact.btn.zuitch-product-wa:hover,button.contact.btn.zuitch-product-wa:hover{background:#016656!important;border-color:#016656!important;color:#fff!important;}
       .wow_main_prod_foot a.zuitch-product-wa{display:inline-flex;align-items:center;justify-content:center;}
+      /* DaaS #396 — Más información: rojo, texto e icono blancos (bypass cache de style.css) */
+      .sun_pub_mid_foot .poster-left-buttons .btn.mor,
+      .sun_pub_mid_foot .poster-left-buttons .btn.mor:hover,
+      .sun_pub_mid_foot .poster-left-buttons .btn.mor:focus,
+      .sun_pub_mid_foot .poster-left-buttons .btn.mor > span{color:#fff!important;}
+      .sun_pub_mid_foot .poster-left-buttons .btn.mor,
+      .sun_pub_mid_foot .poster-left-buttons .btn.mor:focus{background:#a84849!important;border-color:#a84849!important;}
+      .sun_pub_mid_foot .poster-left-buttons .btn.mor:hover{background:#8f3c3d!important;border-color:#8f3c3d!important;}
+      .sun_pub_mid_foot .poster-left-buttons .btn.mor svg,
+      .sun_pub_mid_foot .poster-left-buttons .btn.mor svg path{color:#fff!important;fill:#fff!important;}
     </style>
   <?php } ?>
   <link rel="stylesheet" href="<?php echo $wo['config']['theme_url']; ?>/stylesheet/font-awesome-4.7.0/css/font-awesome.min.css<?php echo $wo['update_cache']; ?>?version=<?php echo $wo['config']['version']; ?>">
@@ -952,6 +965,10 @@
 </head>
 
 <body <?php if ($wo['config']['chatSystem'] == 0) { ?> chat-off="true" <?php } ?>>
+  <?php
+  $zuitch_app_banner = Wo_LoadPage('header/app-download-banner');
+  echo (!empty($zuitch_app_banner)) ? $zuitch_app_banner : '';
+  ?>
   <input type="hidden" id="get_no_posts_name" value="<?php echo ($wo['lang']['no_more_posts']); ?>">
   <?php $loadPage = Wo_LoadPage('thirdparty/theme-changer');
   echo (!empty($loadPage)) ? $loadPage : ''; ?>

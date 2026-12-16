@@ -20,6 +20,20 @@ if (!empty($_GET['page_id']) && is_numeric($_GET['page_id']) && $_GET['page_id']
     }
 }
 
+$wo['reel_prefill_sound'] = null;
+if (!empty($_GET['sound']) && is_numeric($_GET['sound']) && function_exists('Wo_CanUseReelAudio') && Wo_CanUseReelAudio()) {
+    $prefill = Wo_ReelSoundById((int) $_GET['sound']);
+    if (!empty($prefill['id']) && !empty($prefill['file'])) {
+        $prefillCredit = Wo_ReelSoundCredit($prefill);
+        $wo['reel_prefill_sound'] = array(
+            'id' => (int) $prefill['id'],
+            'title' => $prefill['title'],
+            'author' => $prefillCredit['name'],
+            'url' => Wo_GetMedia($prefill['file']),
+        );
+    }
+}
+
 $wo['description'] = $wo['config']['siteDesc'];
 $wo['keywords']    = $wo['config']['siteKeywords'];
 $wo['page']        = 'reels-editor';

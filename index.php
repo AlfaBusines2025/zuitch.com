@@ -171,6 +171,9 @@ if ((!$wo['loggedin'] || ($wo['loggedin'] && $wo['user']['banned'] != 1))) {
                     case 'reels-editor':
                         include('sources/reels-editor.php');
                         break;
+                    case 'reel-audio':
+                        include('sources/reel-audio.php');
+                        break;
                     case 'directory':
                         include('sources/directory/directory.php');
                         break;
@@ -633,6 +636,9 @@ if ((!$wo['loggedin'] || ($wo['loggedin'] && $wo['user']['banned'] != 1))) {
                     case 'reels-editor':
                         include('sources/reels-editor.php');
                         break;
+                    case 'reel-audio':
+                        include('sources/reel-audio.php');
+                        break;
                     case 'directory':
                         include('sources/directory/directory.php');
                         break;
@@ -768,6 +774,9 @@ if ((!$wo['loggedin'] || ($wo['loggedin'] && $wo['user']['banned'] != 1))) {
                     break;
                 case 'reels-editor':
                     include('sources/reels-editor.php');
+                    break;
+                case 'reel-audio':
+                    include('sources/reel-audio.php');
                     break;
                 case 'directory':
                     include('sources/directory/directory.php');
@@ -914,6 +923,9 @@ if ((!$wo['loggedin'] || ($wo['loggedin'] && $wo['user']['banned'] != 1))) {
             case 'reels-editor':
                 include('sources/reels-editor.php');
                 break;
+            case 'reel-audio':
+                include('sources/reel-audio.php');
+                break;
             case 'directory':
                 include('sources/directory/directory.php');
                 break;
@@ -1057,6 +1069,9 @@ if ((!$wo['loggedin'] || ($wo['loggedin'] && $wo['user']['banned'] != 1))) {
                 break;
             case 'reels':
                 include('sources/reels.php');
+                break;
+            case 'reel-audio':
+                include('sources/reel-audio.php');
                 break;
             case 'zuitch':
                 include('sources/zuitch.php');
@@ -1379,6 +1394,9 @@ if ((!$wo['loggedin'] || ($wo['loggedin'] && $wo['user']['banned'] != 1))) {
             break;
         case 'reels-editor':
             include('sources/reels-editor.php');
+            break;
+        case 'reel-audio':
+            include('sources/reel-audio.php');
             break;
         case 'directory':
             include('sources/directory/directory.php');

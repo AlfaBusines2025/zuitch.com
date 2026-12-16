@@ -8,7 +8,15 @@
 				</div>
 				<div class="modal-body edit-textarea-<?php echo $wo['story']['id'];?>" style="padding:0;">
 					<div class="edit_alert"></div>
-					<textarea class="form-control" style="padding: 10px; border-radius: 0" placeholder="<?php echo $wo['lang']['edit_post']?>" dir="auto" rows="5" onkeyup="Wo_Get_Mention(this)" name="text"><?php echo $wo['story']['Orginaltext']?></textarea>
+					<?php
+					$edit_post_text = '';
+					if (!empty($wo['story']['Orginaltext'])) {
+						$edit_post_text = $wo['story']['Orginaltext'];
+					} elseif (!empty($wo['story']['videoTitle'])) {
+						$edit_post_text = htmlspecialchars($wo['story']['videoTitle'], ENT_QUOTES, 'UTF-8');
+					}
+					?>
+					<textarea class="form-control" style="padding: 10px; border-radius: 0" placeholder="<?php echo $wo['lang']['edit_post']?>" dir="auto" rows="5" onkeyup="Wo_Get_Mention(this)" name="text"><?php echo $edit_post_text; ?></textarea>
 					<?php 
 					$show_images = false;
 					if (!empty($wo['story']['postFile'])) {

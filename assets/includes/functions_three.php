@@ -8410,6 +8410,181 @@ function Wo_ReelBundledFontPath($filename) {
 }
 
 /**
+ * Crea un PNG temporal con logo Zuitch + nombre de usuario (apilados).
+ *
+ * @param string $label Nombre a mostrar bajo el logo (se trunca).
+ * @param array  $cleanup Rutas temporales para limpiar al final.
+ * @param int    $target_px Ancho/alto del logo en px (0 = default).
+ * @return string Ruta del PNG (vacío si falla).
+ */
+function Wo_ReelBuildUserWatermarkPng($label, array &$cleanup, $target_px = 0) {
+    global $wo;
+
+    if (!function_exists('imagecreatetruecolor') || !function_exists('imagecreatefrompng')) {
+        return '';
+    }
+
+    $label = trim(preg_replace('/\s+/u', ' ', (string) $label));
+    if ($label === '') {
+        return '';
+    }
+    if (function_exists('mb_substr')) {
+        $label = mb_substr($label, 0, 18, 'UTF-8');
+    } else {
+        $label = substr($label, 0, 18);
+    }
+
+    $icon_path = dirname(dirname(__DIR__)) . DIRECTORY_SEPARATOR . "themes/{$wo['config']['theme']}/img/icon.png";
+    $have_icon = is_readable($icon_path);
+
+    $fontfile = '';
+    if (function_exists('imagettftext')) {
+        $fontfile = Wo_ReelBundledFontPath('DejaVuSans-Bold.ttf');
+        if ($fontfile === '' && is_readable('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf')) {
+            $fontfile = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf';
+        }
+    }
+    if (!$have_icon && $fontfile === '') {
+        return '';
+    }
+
+    $target_px = (int) $target_px;
+    if ($target_px < 64) {
+        $target_px = 96;
+    }
+    $pad = 6;
+    $gap = 6;
+    $font_px = max(12, (int) round($target_px * 0.22));
+
+    $text_w = 0;
+    $text_h = $font_px;
+    if ($fontfile !== '') {
+        $bbox = @imagettfbbox((float) $font_px, 0.0, $fontfile, $label);
+        if (is_array($bbox) && count($bbox) >= 8) {
+            $text_w = (int) abs($bbox[2] - $bbox[0]);
+            $text_h = (int) abs($bbox[5] - $bbox[1]);
+            if ($text_h < $font_px) {
+                $text_h = $font_px;
+            }
+        }
+    }
+    if ($text_w <= 0) {
+        $text_w = (int) (strlen($label) * $font_px * 0.55);
+    }
+
+    $icon_block = $have_icon ? $target_px : 0;
+    $canvas_w = $pad + max($icon_block, $text_w) + $pad;
+    $canvas_h = $pad + $icon_block + ($have_icon ? $gap : 0) + $text_h + $pad;
+
+    $im = @imagecreatetruecolor($canvas_w, $canvas_h);
+    if (!$im) {
+        return '';
+    }
+    imagealphablending($im, false);
+    imagesavealpha($im, true);
+    $transparent = imagecolorallocatealpha($im, 255, 255, 255, 127);
+    imagefill($im, 0, 0, $transparent);
+    imagealphablending($im, true);
+
+    if ($have_icon) {
+        $icon = @imagecreatefrompng($icon_path);
+        if ($icon) {
+            $ix = (int) round(($canvas_w - $target_px) / 2);
+            imagecopyresampled(
+                $im,
+                $icon,
+                $ix,
+                $pad,
+                0,
+                0,
+                $target_px,
+                $target_px,
+                imagesx($icon),
+                imagesy($icon)
+            );
+            imagedestroy($icon);
+        }
+    }
+
+    if ($fontfile !== '') {
+        $white = imagecolorallocatealpha($im, 255, 255, 255, 20);
+        $shadow = imagecolorallocatealpha($im, 0, 0, 0, 60);
+        $tx = (int) round(($canvas_w - $text_w) / 2);
+        $ty = $pad + $icon_block + ($have_icon ? $gap : 0) + $font_px;
+        @imagettftext($im, (float) $font_px, 0.0, $tx + 1, $ty + 1, $shadow, $fontfile, $label);
+        @imagettftext($im, (float) $font_px, 0.0, $tx, $ty, $white, $fontfile, $label);
+    }
+
+    $png_path = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'wo_reel_wm_' . uniqid('', true) . '.png';
+    if (!@imagepng($im, $png_path)) {
+        imagedestroy($im);
+        return '';
+    }
+    imagedestroy($im);
+
+    $cleanup[] = $png_path;
+    return $png_path;
+}
+
+/**
+ * Aplica la marca de agua (PNG temporal) sobre un vídeo MP4 usando ffmpeg.
+ *
+ * @return bool true si la salida existe.
+ */
+function Wo_ReelApplyUserWatermark($ffmpeg_b, $video_in, $video_out, $user_name) {
+    global $wo;
+
+    if (!is_string($ffmpeg_b) || $ffmpeg_b === '' || !is_string($video_in) || $video_in === '' || !is_string($video_out) || $video_out === '') {
+        return false;
+    }
+    if (!is_readable($video_in)) {
+        return false;
+    }
+
+    $cleanup = array();
+
+    // ~13% del ancho: logo compacto + nombre debajo sin tapar la escena.
+    $video_w = 0;
+    $ffprobe_b = preg_replace('/ffmpeg(\.exe)?$/i', 'ffprobe$1', $ffmpeg_b);
+    if (is_string($ffprobe_b) && $ffprobe_b !== '' && (is_executable($ffprobe_b) || is_file($ffprobe_b))) {
+        $probe = shell_exec(escapeshellcmd($ffprobe_b) . ' -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 ' . escapeshellarg($video_in) . ' 2>/dev/null');
+        if (is_string($probe) && preg_match('/(\d+)/', $probe, $wm)) {
+            $video_w = (int) $wm[1];
+        }
+    }
+    $target_px = $video_w > 0 ? max(72, (int) round($video_w * 0.13)) : 96;
+
+    $png_path = Wo_ReelBuildUserWatermarkPng($user_name, $cleanup, $target_px);
+    if ($png_path === '' || !is_readable($png_path)) {
+        Wo_ReelCleanupReelFfmpegTemp($cleanup);
+        return false;
+    }
+
+    $alpha = 0.92;
+    $x = 'W-w-20';
+    /* Más margen inferior: sube el logo para que el nombre quepa bien. */
+    $y = 'H-h-72';
+    $preset = !empty($wo['config']['convert_speed']) ? (string) $wo['config']['convert_speed'] : 'medium';
+
+    $cmd = $ffmpeg_b
+        . ' -y '
+        . ' -i ' . escapeshellarg($video_in)
+        . ' -i ' . escapeshellarg($png_path)
+        . ' -filter_complex '
+        . escapeshellarg("[1]format=rgba,colorchannelmixer=aa={$alpha}[wm];[0][wm]overlay={$x}:{$y}:format=yuv420")
+        . ' -c:v libx264 -preset ' . $preset . ' -crf 26 '
+        . Wo_ReelFfmpegMp4CompatOpts()
+        . ' -c:a aac -b:a 192k -ar 48000 '
+        . ' ' . escapeshellarg($video_out)
+        . ' 2>&1';
+
+    shell_exec($cmd);
+    Wo_ReelCleanupReelFfmpegTemp($cleanup);
+
+    return is_file($video_out);
+}
+
+/**
  * Ruta de fuente TTF/OTF para drawtext según clave del editor (primer archivo legible).
  */
 function Wo_ReelFontFileForKey($key) {
@@ -8459,6 +8634,35 @@ function Wo_ReelFontFileForKey($key) {
             '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
             '/usr/share/fonts/urw-base35/NimbusSans-Bold.otf',
             '/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf',
+        ),
+        'bebas' => array(
+            Wo_ReelBundledFontPath('BebasNeue-Regular.ttf'),
+            Wo_ReelBundledFontPath('DejaVuSans-Bold.ttf'),
+        ),
+        'script' => array(
+            Wo_ReelBundledFontPath('Pacifico-Regular.ttf'),
+            Wo_ReelBundledFontPath('DejaVuSans-Bold.ttf'),
+        ),
+        'lobster' => array(
+            Wo_ReelBundledFontPath('Lobster-Regular.ttf'),
+            Wo_ReelBundledFontPath('DejaVuSans-Bold.ttf'),
+        ),
+        'bangers' => array(
+            Wo_ReelBundledFontPath('Bangers-Regular.ttf'),
+            Wo_ReelBundledFontPath('DejaVuSans-Bold.ttf'),
+        ),
+        'righteous' => array(
+            Wo_ReelBundledFontPath('Righteous-Regular.ttf'),
+            Wo_ReelBundledFontPath('DejaVuSans-Bold.ttf'),
+        ),
+        'oswald' => array(
+            Wo_ReelBundledFontPath('Oswald-Bold.ttf'),
+            Wo_ReelBundledFontPath('DejaVuSansCondensed-Bold.ttf'),
+            Wo_ReelBundledFontPath('DejaVuSans-Bold.ttf'),
+        ),
+        'block' => array(
+            Wo_ReelBundledFontPath('RubikMonoOne-Regular.ttf'),
+            Wo_ReelBundledFontPath('DejaVuSansMono-Bold.ttf'),
         ),
     );
     if ($key === '' || !isset($candidates[$key])) {
@@ -8985,7 +9189,41 @@ function Wo_ReelGdDrawReelLabelBox($canvas, $bx0, $by0, $box_w, $box_h, array $s
 }
 
 /**
+ * Parte texto overlay en líneas (Enter / CRLF).
+ *
+ * @return string[]
+ */
+function Wo_ReelOverlayTextLines($text) {
+    if (!is_string($text)) {
+        return array('');
+    }
+    $text = str_replace(array("\r\n", "\r"), "\n", $text);
+    return explode("\n", $text);
+}
+
+/**
+ * Libera imágenes GD en slices de layout emoji/texto.
+ *
+ * @param array $line_rows filas con clave slices
+ */
+function Wo_ReelGdDestroyLayoutSlices(array $line_rows) {
+    foreach ($line_rows as $row) {
+        if (empty($row['slices']) || !is_array($row['slices'])) {
+            continue;
+        }
+        foreach ($row['slices'] as $sl) {
+            if (isset($sl[0]) && $sl[0] === 'i' && isset($sl[3]) && is_resource($sl[3])) {
+                @imagedestroy($sl[3]);
+            } elseif (isset($sl[0]) && $sl[0] === 'i' && isset($sl[3]) && (is_object($sl[3]))) {
+                @imagedestroy($sl[3]);
+            }
+        }
+    }
+}
+
+/**
  * Capa solo emojis → PNG 1080×1920 transparente + Twemoji; overlay en FFmpeg (color fiel).
+ * Soporta varias líneas (Enter).
  *
  * @return string ruta PNG o ''
  */
@@ -9013,98 +9251,137 @@ function Wo_ReelRenderEmojiOnlyLayerPngFullFrame($it, $sw, $sh, $fs_base, array 
     $st = Wo_ReelCanvasBoxStyle($bm, isset($it['color']) ? $it['color'] : '#ffffff');
 
     $max_line_w = 1068;
-    $target_h = (int) max(28, min(120, round($fs * 0.92)));
-    $gap = (int) max(2, round($fs * 0.06));
+    $lines = Wo_ReelOverlayTextLines(trim($text));
+    if ($lines === array()) {
+        $lines = array('');
+    }
+    $line_rows = array();
+    $widest = 0;
+    $block_h = 0;
+    $line_gap = 0;
 
-    $slices = array();
-    $total_w = 0;
-    $max_h = $target_h;
     for ($shrink_guard = 0; $shrink_guard < 100; $shrink_guard++) {
-        foreach ($slices as $sl) {
-            if ($sl[0] === 'i' && isset($sl[3])) {
-                imagedestroy($sl[3]);
+        Wo_ReelGdDestroyLayoutSlices($line_rows);
+        $line_rows = array();
+        $widest = 0;
+        $target_h = (int) max(28, min(120, round($fs * 0.92)));
+        $gap = (int) max(2, round($fs * 0.06));
+        $line_gap = (int) max($target_h, round($fs * 1.25));
+        $need_shrink = false;
+
+        foreach ($lines as $line) {
+            $slices = array();
+            $total_w = 0;
+            $max_h = $target_h;
+            foreach (Wo_ReelAssSplitTextEmojiRuns($line) as $chunk) {
+                if ($chunk === '') {
+                    continue;
+                }
+                if (preg_match('/^\s+$/u', $chunk)) {
+                    $spw = (int) max(4, round($fs * 0.12));
+                    $slices[] = array('s', $spw);
+                    $total_w += $spw;
+                    continue;
+                }
+                if (!Wo_ReelTextContainsEmoji($chunk)) {
+                    continue;
+                }
+                $path = Wo_ReelTwemojiPngPathForCluster($chunk);
+                if ($path === '') {
+                    continue;
+                }
+                $src = @imagecreatefrompng($path);
+                if (!$src) {
+                    continue;
+                }
+                $sc = Wo_ReelGdScalePngPreserveAlpha($src, $target_h);
+                imagedestroy($src);
+                if (!$sc) {
+                    continue;
+                }
+                $tw = imagesx($sc);
+                $th = imagesy($sc);
+                $slices[] = array('i', $tw, $th, $sc);
+                if ($total_w > 0) {
+                    $total_w += $gap;
+                }
+                $total_w += $tw;
+                if ($th > $max_h) {
+                    $max_h = $th;
+                }
+            }
+            if ($slices === array()) {
+                $max_h = $target_h;
+                $total_w = 0;
+            }
+            if ($total_w > $max_line_w) {
+                $need_shrink = true;
+            }
+            if ($total_w > $widest) {
+                $widest = $total_w;
+            }
+            $line_rows[] = array('slices' => $slices, 'w' => $total_w, 'h' => $max_h, 'gap' => $gap);
+        }
+
+        $n = count($line_rows);
+        $block_h = 0;
+        if ($n > 0) {
+            $block_h = ($n - 1) * $line_gap;
+            foreach ($line_rows as $row) {
+                $block_h = max($block_h, ($n - 1) * $line_gap + $row['h']);
+            }
+            $block_h = ($n - 1) * $line_gap + $target_h;
+            $mh = $target_h;
+            foreach ($line_rows as $row) {
+                if ($row['h'] > $mh) {
+                    $mh = $row['h'];
+                }
+            }
+            $block_h = ($n - 1) * $line_gap + $mh;
+        }
+
+        $any_slice = false;
+        foreach ($line_rows as $row) {
+            if (!empty($row['slices'])) {
+                $any_slice = true;
+                break;
             }
         }
-        $slices = array();
-        $total_w = 0;
-        $max_h = $target_h;
-        foreach (Wo_ReelAssSplitTextEmojiRuns($text) as $chunk) {
-            if ($chunk === '') {
-                continue;
-            }
-            if (preg_match('/^\s+$/u', $chunk)) {
-                $spw = (int) max(4, round($fs * 0.12));
-                $slices[] = array('s', $spw);
-                $total_w += $spw;
-                continue;
-            }
-            if (!Wo_ReelTextContainsEmoji($chunk)) {
-                continue;
-            }
-            $path = Wo_ReelTwemojiPngPathForCluster($chunk);
-            if ($path === '') {
-                continue;
-            }
-            $src = @imagecreatefrompng($path);
-            if (!$src) {
-                continue;
-            }
-            $sc = Wo_ReelGdScalePngPreserveAlpha($src, $target_h);
-            imagedestroy($src);
-            if (!$sc) {
-                continue;
-            }
-            $tw = imagesx($sc);
-            $th = imagesy($sc);
-            $slices[] = array('i', $tw, $th, $sc);
-            if ($total_w > 0) {
-                $total_w += $gap;
-            }
-            $total_w += $tw;
-            if ($th > $max_h) {
-                $max_h = $th;
-            }
-        }
-        if ($slices === array()) {
+        if (!$any_slice) {
+            Wo_ReelGdDestroyLayoutSlices($line_rows);
             return '';
         }
-        if ($total_w <= $max_line_w || $fs <= 10) {
+        if (!$need_shrink || $fs <= 10) {
             break;
         }
         $fs = max(10, $fs - 1);
-        $target_h = (int) max(28, min(120, round($fs * 0.92)));
-        $gap = (int) max(2, round($fs * 0.06));
     }
 
     $align = (isset($it['align']) && is_string($it['align'])) ? strtolower(substr($it['align'], 0, 1)) : 'c';
     if ($align === 'l') {
-        $start_x = $ox;
+        $box_anchor_x = $ox;
     } elseif ($align === 'r') {
-        $start_x = $ox - $total_w;
+        $box_anchor_x = $ox - $widest;
     } else {
-        $start_x = (int) round($ox - $total_w / 2);
+        $box_anchor_x = (int) round($ox - $widest / 2);
     }
-    $cy = (int) round($oy - $max_h / 2);
-    $start_x = max(0, min(1080 - $total_w, $start_x));
-    $cy = max(0, min(1920 - $max_h, $cy));
+    $cy0 = (int) round($oy - $block_h / 2);
+    $box_anchor_x = max(0, min(1080 - max(1, $widest), $box_anchor_x));
+    $cy0 = max(0, min(1920 - max(1, $block_h), $cy0));
 
     $pad = (int) max(8, round($fs * 0.2));
-    $bx0 = $start_x - $pad;
-    $by0 = $cy - $pad;
-    $box_w = $total_w + $pad * 2;
-    $box_h = $max_h + $pad * 2;
-    $bx0 = max(0, min(1080 - $box_w, $bx0));
-    $by0 = max(0, min(1920 - $box_h, $by0));
+    $bx0 = $box_anchor_x - $pad;
+    $by0 = $cy0 - $pad;
+    $box_w = $widest + $pad * 2;
+    $box_h = $block_h + $pad * 2;
+    $bx0 = max(0, min(1080 - max(1, $box_w), $bx0));
+    $by0 = max(0, min(1920 - max(1, $box_h), $by0));
 
     $W = 1080;
     $H = 1920;
     $canvas = imagecreatetruecolor($W, $H);
     if (!$canvas) {
-        foreach ($slices as $sl) {
-            if ($sl[0] === 'i' && isset($sl[3])) {
-                imagedestroy($sl[3]);
-            }
-        }
+        Wo_ReelGdDestroyLayoutSlices($line_rows);
         return '';
     }
     imagesavealpha($canvas, true);
@@ -9116,20 +9393,34 @@ function Wo_ReelRenderEmojiOnlyLayerPngFullFrame($it, $sw, $sh, $fs_base, array 
     $bd_w = max(1, (int) round($fs / 24));
     Wo_ReelGdDrawReelLabelBox($canvas, $bx0, $by0, $box_w, $box_h, $st, $bd_w, $fs);
 
-    $cx = $start_x;
-    foreach ($slices as $sl) {
-        if ($sl[0] === 's') {
-            $cx += $sl[1];
-            continue;
+    foreach ($line_rows as $li => $row) {
+        $lw = (int) $row['w'];
+        $lh = (int) $row['h'];
+        $gap = (int) $row['gap'];
+        if ($align === 'l') {
+            $start_x = $ox;
+        } elseif ($align === 'r') {
+            $start_x = $ox - $lw;
+        } else {
+            $start_x = (int) round($ox - $lw / 2);
         }
-        if ($sl[0] === 'i') {
-            $tw = $sl[1];
-            $th = $sl[2];
-            $im = $sl[3];
-            $iy = (int) round($cy + ($max_h - $th) / 2);
-            imagecopy($canvas, $im, $cx, $iy, 0, 0, $tw, $th);
-            imagedestroy($im);
-            $cx += $tw + $gap;
+        $start_x = max(0, min(1080 - max(1, $lw), $start_x));
+        $cy = $cy0 + (int) round($li * $line_gap + ($lh > 0 ? 0 : 0));
+        $cx = $start_x;
+        foreach ($row['slices'] as $sl) {
+            if ($sl[0] === 's') {
+                $cx += $sl[1];
+                continue;
+            }
+            if ($sl[0] === 'i') {
+                $tw = $sl[1];
+                $th = $sl[2];
+                $im = $sl[3];
+                $iy = (int) round($cy + ($lh - $th) / 2);
+                imagecopy($canvas, $im, $cx, $iy, 0, 0, $tw, $th);
+                imagedestroy($im);
+                $cx += $tw + $gap;
+            }
         }
     }
 
@@ -9157,7 +9448,8 @@ function Wo_ReelItemsHaveAnyEmojiLayer(array $items) {
 }
 
 /**
- * Capa texto+emoji → PNG 1080×1920 (TTF + Twemoji alineados en una línea). Requiere FreeType en GD.
+ * Capa texto+emoji → PNG 1080×1920 (TTF + Twemoji). Requiere FreeType en GD.
+ * Soporta varias líneas (Enter).
  *
  * @return string ruta PNG o ''
  */
@@ -9197,126 +9489,152 @@ function Wo_ReelRenderMixedTextEmojiLayerPngFullFrame(array $it, $sw, $sh, $fs_b
     $st = Wo_ReelCanvasBoxStyle($bm, isset($it['color']) ? $it['color'] : '#ffffff');
 
     $max_line_w = 1068;
-    $target_h = (int) max(28, min(120, round($fs * 0.92)));
-    $gap = (int) max(2, round($fs * 0.06));
+    $lines = Wo_ReelOverlayTextLines(trim($text));
+    if ($lines === array()) {
+        $lines = array('');
+    }
+    $line_rows = array();
+    $widest = 0;
+    $block_h = 0;
+    $line_gap = 0;
 
-    $slices = array();
-    $total_w = 0;
-    $max_h = $target_h;
     for ($shrink_guard = 0; $shrink_guard < 100; $shrink_guard++) {
-        foreach ($slices as $sl) {
-            if ($sl[0] === 'i' && isset($sl[3])) {
-                imagedestroy($sl[3]);
-            }
-        }
-        $slices = array();
-        $total_w = 0;
-        $max_h = $target_h;
-        foreach (Wo_ReelAssSplitTextEmojiRuns($text) as $chunk) {
-            if ($chunk === '') {
-                continue;
-            }
-            if (preg_match('/^\s+$/u', $chunk)) {
-                $spw = (int) max(4, round($fs * 0.12));
-                $slices[] = array('s', $spw);
-                $total_w += $spw;
-                continue;
-            }
-            if (Wo_ReelTextContainsEmoji($chunk)) {
-                $path = Wo_ReelTwemojiPngPathForCluster($chunk);
-                if ($path === '') {
+        Wo_ReelGdDestroyLayoutSlices($line_rows);
+        $line_rows = array();
+        $widest = 0;
+        $target_h = (int) max(28, min(120, round($fs * 0.92)));
+        $gap = (int) max(2, round($fs * 0.06));
+        $line_gap = (int) max($target_h, round($fs * 1.25));
+        $need_shrink = false;
+
+        foreach ($lines as $line) {
+            $slices = array();
+            $total_w = 0;
+            $max_h = $target_h;
+            foreach (Wo_ReelAssSplitTextEmojiRuns($line) as $chunk) {
+                if ($chunk === '') {
                     continue;
                 }
-                $src = @imagecreatefrompng($path);
-                if (!$src) {
+                if (preg_match('/^\s+$/u', $chunk)) {
+                    $spw = (int) max(4, round($fs * 0.12));
+                    $slices[] = array('s', $spw);
+                    $total_w += $spw;
                     continue;
                 }
-                $sc = Wo_ReelGdScalePngPreserveAlpha($src, $target_h);
-                imagedestroy($src);
-                if (!$sc) {
+                if (Wo_ReelTextContainsEmoji($chunk)) {
+                    $path = Wo_ReelTwemojiPngPathForCluster($chunk);
+                    if ($path === '') {
+                        continue;
+                    }
+                    $src = @imagecreatefrompng($path);
+                    if (!$src) {
+                        continue;
+                    }
+                    $sc = Wo_ReelGdScalePngPreserveAlpha($src, $target_h);
+                    imagedestroy($src);
+                    if (!$sc) {
+                        continue;
+                    }
+                    $tw = imagesx($sc);
+                    $th = imagesy($sc);
+                    if ($total_w > 0) {
+                        $total_w += $gap;
+                    }
+                    $slices[] = array('i', $tw, $th, $sc);
+                    $total_w += $tw;
+                    if ($th > $max_h) {
+                        $max_h = $th;
+                    }
                     continue;
                 }
-                $tw = imagesx($sc);
-                $th = imagesy($sc);
+                $tc = trim($chunk);
+                if ($tc === '') {
+                    continue;
+                }
+                $bbox = @imagettfbbox((float) $fs, 0.0, $fontfile, $tc);
+                if ($bbox === false) {
+                    continue;
+                }
+                $tw = (int) ceil(abs($bbox[2] - $bbox[0]));
+                if ($tw < 1) {
+                    $tw = 1;
+                }
+                $asc = (int) ceil(abs(min($bbox[7], $bbox[5])));
+                $desc = (int) ceil(abs(max($bbox[1], $bbox[3])));
+                $th = max(1, $asc + $desc);
                 if ($total_w > 0) {
                     $total_w += $gap;
                 }
-                $slices[] = array('i', $tw, $th, $sc);
+                $slices[] = array('t', $tc, $tw, $asc, $desc);
                 $total_w += $tw;
                 if ($th > $max_h) {
                     $max_h = $th;
                 }
-                continue;
             }
-            $tc = trim($chunk);
-            if ($tc === '') {
-                continue;
+            if ($slices === array()) {
+                $max_h = $target_h;
+                $total_w = 0;
             }
-            $bbox = @imagettfbbox((float) $fs, 0.0, $fontfile, $tc);
-            if ($bbox === false) {
-                continue;
+            if ($total_w > $max_line_w) {
+                $need_shrink = true;
             }
-            $tw = (int) ceil(abs($bbox[2] - $bbox[0]));
-            if ($tw < 1) {
-                $tw = 1;
+            if ($total_w > $widest) {
+                $widest = $total_w;
             }
-            $asc = (int) ceil(abs(min($bbox[7], $bbox[5])));
-            $desc = (int) ceil(abs(max($bbox[1], $bbox[3])));
-            $th = max(1, $asc + $desc);
-            if ($total_w > 0) {
-                $total_w += $gap;
-            }
-            $slices[] = array('t', $tc, $tw, $asc, $desc);
-            $total_w += $tw;
-            if ($th > $max_h) {
-                $max_h = $th;
+            $line_rows[] = array('slices' => $slices, 'w' => $total_w, 'h' => $max_h, 'gap' => $gap);
+        }
+
+        $n = count($line_rows);
+        $mh = $target_h;
+        foreach ($line_rows as $row) {
+            if ($row['h'] > $mh) {
+                $mh = $row['h'];
             }
         }
-        if ($slices === array() || $total_w <= 0) {
-            foreach ($slices as $sl) {
-                if ($sl[0] === 'i' && isset($sl[3])) {
-                    imagedestroy($sl[3]);
-                }
+        $block_h = ($n > 0) ? (($n - 1) * $line_gap + $mh) : 0;
+
+        $any_content = false;
+        foreach ($line_rows as $row) {
+            if (!empty($row['slices']) && (int) $row['w'] > 0) {
+                $any_content = true;
+                break;
             }
+        }
+        if (!$any_content) {
+            Wo_ReelGdDestroyLayoutSlices($line_rows);
             return '';
         }
-        if ($total_w <= $max_line_w || $fs <= 10) {
+        if (!$need_shrink || $fs <= 10) {
             break;
         }
         $fs = max(10, $fs - 1);
-        $target_h = (int) max(28, min(120, round($fs * 0.92)));
-        $gap = (int) max(2, round($fs * 0.06));
     }
 
     $align = (isset($it['align']) && is_string($it['align'])) ? strtolower(substr($it['align'], 0, 1)) : 'c';
     if ($align === 'l') {
-        $start_x = $ox;
+        $box_anchor_x = $ox;
     } elseif ($align === 'r') {
-        $start_x = $ox - $total_w;
+        $box_anchor_x = $ox - $widest;
     } else {
-        $start_x = (int) round($ox - $total_w / 2);
+        $box_anchor_x = (int) round($ox - $widest / 2);
     }
-    $cy = (int) round($oy - $max_h / 2);
-    $start_x = max(0, min(1080 - $total_w, $start_x));
-    $cy = max(0, min(1920 - $max_h, $cy));
+    $cy0 = (int) round($oy - $block_h / 2);
+    $box_anchor_x = max(0, min(1080 - max(1, $widest), $box_anchor_x));
+    $cy0 = max(0, min(1920 - max(1, $block_h), $cy0));
 
     $pad = (int) max(8, round($fs * 0.2));
-    $bx0 = $start_x - $pad;
-    $by0 = $cy - $pad;
-    $box_w = $total_w + $pad * 2;
-    $box_h = $max_h + $pad * 2;
-    $bx0 = max(0, min(1080 - $box_w, $bx0));
-    $by0 = max(0, min(1920 - $box_h, $by0));
+    $bx0 = $box_anchor_x - $pad;
+    $by0 = $cy0 - $pad;
+    $box_w = $widest + $pad * 2;
+    $box_h = $block_h + $pad * 2;
+    $bx0 = max(0, min(1080 - max(1, $box_w), $bx0));
+    $by0 = max(0, min(1920 - max(1, $box_h), $by0));
 
     $W = 1080;
     $H = 1920;
     $canvas = imagecreatetruecolor($W, $H);
     if (!$canvas) {
-        foreach ($slices as $sl) {
-            if ($sl[0] === 'i' && isset($sl[3])) {
-                imagedestroy($sl[3]);
-            }
-        }
+        Wo_ReelGdDestroyLayoutSlices($line_rows);
         return '';
     }
     imagesavealpha($canvas, true);
@@ -9328,39 +9646,54 @@ function Wo_ReelRenderMixedTextEmojiLayerPngFullFrame(array $it, $sw, $sh, $fs_b
     $bd_w = max(1, (int) round($fs / 24));
     Wo_ReelGdDrawReelLabelBox($canvas, $bx0, $by0, $box_w, $box_h, $st, $bd_w, $fs);
 
-    $t_asc_max = 0;
-    $t_desc_max = 0;
-    foreach ($slices as $sl) {
-        if ($sl[0] === 't') {
-            $t_asc_max = max($t_asc_max, $sl[3]);
-            $t_desc_max = max($t_desc_max, $sl[4]);
-        }
-    }
-    $mid_y = $cy + $max_h / 2;
-    $text_baseline = (int) round($mid_y + ($t_asc_max - $t_desc_max) / 2);
-
-    $cx = $start_x;
     $txcol = imagecolorallocate($canvas, $st['fr'], $st['fg'], $st['fb']);
-    foreach ($slices as $sl) {
-        if ($sl[0] === 's') {
-            $cx += $sl[1];
-            continue;
+    foreach ($line_rows as $li => $row) {
+        $lw = (int) $row['w'];
+        $lh = (int) $row['h'];
+        $gap = (int) $row['gap'];
+        if ($align === 'l') {
+            $start_x = $ox;
+        } elseif ($align === 'r') {
+            $start_x = $ox - $lw;
+        } else {
+            $start_x = (int) round($ox - $lw / 2);
         }
-        if ($sl[0] === 'i') {
-            $tw = $sl[1];
-            $th = $sl[2];
-            $im = $sl[3];
-            $iy = (int) round($cy + ($max_h - $th) / 2);
-            imagecopy($canvas, $im, $cx, $iy, 0, 0, $tw, $th);
-            imagedestroy($im);
-            $cx += $tw + $gap;
-            continue;
+        $start_x = max(0, min(1080 - max(1, $lw), $start_x));
+        $cy = $cy0 + (int) ($li * $line_gap);
+
+        $t_asc_max = 0;
+        $t_desc_max = 0;
+        foreach ($row['slices'] as $sl) {
+            if ($sl[0] === 't') {
+                $t_asc_max = max($t_asc_max, $sl[3]);
+                $t_desc_max = max($t_desc_max, $sl[4]);
+            }
         }
-        if ($sl[0] === 't') {
-            $tc = $sl[1];
-            $tw = $sl[2];
-            @imagettftext($canvas, (float) $fs, 0.0, $cx, $text_baseline, $txcol, $fontfile, $tc);
-            $cx += $tw + $gap;
+        $mid_y = $cy + $lh / 2;
+        $text_baseline = (int) round($mid_y + ($t_asc_max - $t_desc_max) / 2);
+
+        $cx = $start_x;
+        foreach ($row['slices'] as $sl) {
+            if ($sl[0] === 's') {
+                $cx += $sl[1];
+                continue;
+            }
+            if ($sl[0] === 'i') {
+                $tw = $sl[1];
+                $th = $sl[2];
+                $im = $sl[3];
+                $iy = (int) round($cy + ($lh - $th) / 2);
+                imagecopy($canvas, $im, $cx, $iy, 0, 0, $tw, $th);
+                imagedestroy($im);
+                $cx += $tw + $gap;
+                continue;
+            }
+            if ($sl[0] === 't') {
+                $tc = $sl[1];
+                $tw = $sl[2];
+                @imagettftext($canvas, (float) $fs, 0.0, $cx, $text_baseline, $txcol, $fontfile, $tc);
+                $cx += $tw + $gap;
+            }
         }
     }
 
@@ -9538,14 +9871,48 @@ function Wo_ReelAssPrimaryFromHex($hx) {
 }
 
 /**
- * Halo / caja aproximada para capas renderizadas vía ASS (emojis).
+ * Alpha ASS (00=opaco, FF=transparente) a partir de opacidad CSS 0..1.
  */
-function Wo_ReelAssBoxTags($bm) {
+function Wo_ReelAssAlphaFromOpacity($opacity) {
+    $opacity = max(0.0, min(1.0, (float) $opacity));
+    $a = (int) round((1.0 - $opacity) * 255.0);
+    if ($a < 0) {
+        $a = 0;
+    }
+    if ($a > 255) {
+        $a = 255;
+    }
+    return sprintf('%02X', $a);
+}
+
+/**
+ * Tags de caja ASS alineados con Wo_ReelCanvasBoxStyle / canvas del editor.
+ * BorderStyle 3 (estilo WoReelBox): \bord = padding de caja, \3c = color de caja.
+ * No usar halo semitransparente sobre el glifo (\bord10\3c&H80…) — lava el negro a gris.
+ *
+ * @param int   $bm
+ * @param array $st resultado de Wo_ReelCanvasBoxStyle
+ */
+function Wo_ReelAssBoxTags($bm, $st = null) {
     $bm = (int) $bm;
     if ($bm <= 0) {
-        return '';
+        return '\\bord0\\shad0';
     }
-    return '\\bord10\\3c&H80000000';
+    if (!is_array($st)) {
+        $st = Wo_ReelCanvasBoxStyle($bm, '#ffffff');
+    }
+    $br = isset($st['br']) ? (int) $st['br'] : 0;
+    $bg = isset($st['bg']) ? (int) $st['bg'] : 0;
+    $bb = isset($st['bb']) ? (int) $st['bb'] : 0;
+    $opacity = 0.78;
+    if ($bm === 2 || $bm === 4) {
+        $opacity = 0.88;
+    } elseif ($bm === 3) {
+        $opacity = 0.92;
+    }
+    $aa = Wo_ReelAssAlphaFromOpacity($opacity);
+    $boxColor = sprintf('&H%s%02X%02X%02X&', $aa, $bb, $bg, $br);
+    return '\\bord8\\shad0\\3c' . $boxColor;
 }
 
 /**
@@ -9637,7 +10004,8 @@ function Wo_ReelAssFileStaticHeader() {
     return "[Script Info]\r\nScriptType: v4.00+\r\nPlayResX: 1080\r\nPlayResY: 1920\r\nScaledBorderAndShadow: yes\r\nWrapStyle: 0\r\n\r\n"
         . "[V4+ Styles]\r\n"
         . "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\r\n"
-        . "Style: WoReel,DejaVu Sans,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,0,5,0,0,0,1\r\n\r\n"
+        . "Style: WoReel,DejaVu Sans,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1\r\n"
+        . "Style: WoReelBox,DejaVu Sans,20,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,3,8,0,5,0,0,0,1\r\n\r\n"
         . "[Events]\r\n"
         . "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\r\n";
 }
@@ -9673,6 +10041,20 @@ function Wo_ReelAssFormatSingleItemDialogueLine($it, $sw, $sh, $fs_base, $layer_
         $fn = 'Archivo Black';
     } elseif ($fkey === 'direction' && Wo_ReelBundledFontPath('Anton-Regular.ttf') !== '') {
         $fn = 'Anton';
+    } elseif ($fkey === 'bebas' && Wo_ReelBundledFontPath('BebasNeue-Regular.ttf') !== '') {
+        $fn = 'Bebas Neue';
+    } elseif ($fkey === 'script' && Wo_ReelBundledFontPath('Pacifico-Regular.ttf') !== '') {
+        $fn = 'Pacifico';
+    } elseif ($fkey === 'lobster' && Wo_ReelBundledFontPath('Lobster-Regular.ttf') !== '') {
+        $fn = 'Lobster';
+    } elseif ($fkey === 'bangers' && Wo_ReelBundledFontPath('Bangers-Regular.ttf') !== '') {
+        $fn = 'Bangers';
+    } elseif ($fkey === 'righteous' && Wo_ReelBundledFontPath('Righteous-Regular.ttf') !== '') {
+        $fn = 'Righteous';
+    } elseif ($fkey === 'oswald' && Wo_ReelBundledFontPath('Oswald-Bold.ttf') !== '') {
+        $fn = 'Oswald';
+    } elseif ($fkey === 'block' && Wo_ReelBundledFontPath('RubikMonoOne-Regular.ttf') !== '') {
+        $fn = 'Rubik Mono One';
     }
     $italic = !empty($it['italic']);
     $align = (isset($it['align']) && is_string($it['align'])) ? strtolower(substr($it['align'], 0, 1)) : 'c';
@@ -9688,16 +10070,20 @@ function Wo_ReelAssFormatSingleItemDialogueLine($it, $sw, $sh, $fs_base, $layer_
     }
     $st = Wo_ReelCanvasBoxStyle($bm, isset($it['color']) ? $it['color'] : '#ffffff');
     $primary = sprintf('&H%02X%02X%02X&', $st['fb'], $st['fg'], $st['fr']);
-    $boxTags = '';
-    if ($bm > 0 && !Wo_ReelAssLayerIsEmojiOnly($text)) {
-        $boxTags = Wo_ReelAssBoxTags($bm);
-    }
+    $use_box_style = ($bm > 0 && !Wo_ReelAssLayerIsEmojiOnly($text));
+    $boxTags = $use_box_style ? Wo_ReelAssBoxTags($bm, $st) : Wo_ReelAssBoxTags(0);
+    $style_name = $use_box_style ? 'WoReelBox' : 'WoReel';
 
     $weight = '\b1';
     if ($fkey === 'meme' && Wo_ReelBundledFontPath('ComicNeue-Bold.ttf') !== '') {
         $weight = '\b0';
     } elseif ($fkey === 'direction' && ($fn === 'Anton' || $fn === 'Archivo Black')) {
         $weight = '\b0';
+    } elseif (in_array($fkey, array('bebas', 'script', 'lobster', 'bangers', 'righteous', 'block'), true)) {
+        /* Familias Regular: faux-bold ensancha glifos. */
+        $weight = '\b0';
+    } elseif ($fkey === 'oswald' && $fn === 'Oswald') {
+        $weight = '\b1';
     }
     $slant = $italic ? '\i1' : '\i0';
     $dirExtra = '';
@@ -9715,7 +10101,7 @@ function Wo_ReelAssFormatSingleItemDialogueLine($it, $sw, $sh, $fs_base, $layer_
     $restoreSuffix = $weight . $slant . $dirExtra . '\c' . $primary . $boxTags;
     $safe = Wo_ReelAssEscapeTextWithEmojiFont($text, $fn, $restoreSuffix);
     $textfield = '{' . $inner . '}' . $safe;
-    return 'Dialogue: ' . (int) $layer_idx . ',0:00:00.00,0:59:59.99,WoReel,,0,0,0,,' . $textfield . "\r\n";
+    return 'Dialogue: ' . (int) $layer_idx . ',0:00:00.00,0:59:59.99,' . $style_name . ',,0,0,0,,' . $textfield . "\r\n";
 }
 
 /**
@@ -9740,7 +10126,7 @@ function Wo_ReelFfmpegDrawtextEmojiOnlyClause($it, $sw, $sh, $fs_base) {
     if (!preg_match('/^[0-9A-Fa-f]{6}$/', $hex)) {
         $hex = 'ffffff';
     }
-    $fontcolor = '0x' . $hex;
+    $fontcolor_base = '0x' . $hex;
     $align = (isset($it['align']) && is_string($it['align'])) ? strtolower(substr($it['align'], 0, 1)) : 'c';
     if ($align === 'l') {
         $xexpr = 'max(0\,min(w-text_w\,' . $ox . '))';
@@ -9749,12 +10135,6 @@ function Wo_ReelFfmpegDrawtextEmojiOnlyClause($it, $sw, $sh, $fs_base) {
     } else {
         $xexpr = 'max(0\,min(w-text_w\,' . $ox . '-text_w/2))';
     }
-    $yexpr = 'max(0\,min(h-text_h\,' . $oy . '-text_h/2))';
-    $safe_text = str_replace(
-        array('\\', "'", ':', '%'),
-        array('\\\\', "\\'", '\:', '\%'),
-        $text
-    );
     $fp_esc = str_replace(
         array('\\', "'", ':', '%'),
         array('\\\\', "\\'", '\:', '\%'),
@@ -9768,6 +10148,7 @@ function Wo_ReelFfmpegDrawtextEmojiOnlyClause($it, $sw, $sh, $fs_base) {
     }
     $boxbw = max(3, min(12, (int) round($fs / 10)));
     $boxpart = '';
+    $fontcolor = $fontcolor_base;
     switch ($bm) {
         case 1:
             $boxpart = ':box=1:boxcolor=black@0.75:boxborderw=' . $boxbw;
@@ -9784,8 +10165,26 @@ function Wo_ReelFfmpegDrawtextEmojiOnlyClause($it, $sw, $sh, $fs_base) {
             $fontcolor = '0xFFFFFF';
             break;
     }
-    return 'drawtext=text=\'' . $safe_text . '\':fontfile=' . $fp_esc . ':fontcolor=' . $fontcolor . ':fontsize=' . $fs
-        . ':x=\'' . $xexpr . '\':y=\'' . $yexpr . '\'' . $boxpart;
+    $lines = Wo_ReelOverlayTextLines(trim($text));
+    if ($lines === array()) {
+        $lines = array('');
+    }
+    $n = count($lines);
+    $line_gap = (int) max($fs, round($fs * 1.25));
+    $clauses = array();
+    foreach ($lines as $li => $line) {
+        $safe_text = str_replace(
+            array('\\', "'", ':', '%'),
+            array('\\\\', "\\'", '\:', '\%'),
+            $line
+        );
+        $line_oy = (int) round($oy + ($li - ($n - 1) / 2) * $line_gap);
+        $yexpr = 'max(0\,min(h-text_h\,' . $line_oy . '-text_h/2))';
+        $line_box = ($li === 0) ? $boxpart : '';
+        $clauses[] = 'drawtext=text=\'' . $safe_text . '\':fontfile=' . $fp_esc . ':fontcolor=' . $fontcolor . ':fontsize=' . $fs
+            . ':x=\'' . $xexpr . '\':y=\'' . $yexpr . '\'' . $line_box;
+    }
+    return implode(',', $clauses);
 }
 
 function Wo_ReelItemsHaveEmojiOnlyLayer(array $items) {
@@ -10022,11 +10421,6 @@ function Wo_PrepareReelFfmpegVideoFilter($overlay_text, $text_x, $text_y, $stage
         $fs    = (int) round($fs_base * $scale);
         $fs    = max(12, min($fs, 140));
         $boxbw = max(3, min(12, (int) round($fs / 10)));
-        $safe_text = str_replace(
-            array('\\', "'", ':', '%'),
-            array('\\\\', "\\'", '\:', '\%'),
-            $it['text']
-        );
         $ox = (int) round((int) $it['x'] * 1080 / $sw);
         $oy = (int) round((int) $it['y'] * 1920 / $sh);
         $hex       = ltrim($it['color'], '#');
@@ -10039,7 +10433,6 @@ function Wo_PrepareReelFfmpegVideoFilter($overlay_text, $text_x, $text_y, $stage
         } else {
             $xexpr = 'max(0\,min(w-text_w\,' . $ox . '-text_w/2))';
         }
-        $yexpr     = 'max(0\,min(h-text_h\,' . $oy . '-text_h/2))';
         $font_opt  = Wo_ReelFfmpegDrawtextFontOpt($it['font'], !empty($it['italic']), $it['text']);
         if ($font_opt === '') {
             continue;
@@ -10075,7 +10468,23 @@ function Wo_PrepareReelFfmpegVideoFilter($overlay_text, $text_x, $text_y, $stage
             default:
                 $boxpart = '';
         }
-        $parts[] = 'drawtext=text=\'' . $safe_text . '\'' . $font_opt . ':fontcolor=' . $fontcolor . ':fontsize=' . $fs . ':x=\'' . $xexpr . '\':y=\'' . $yexpr . '\'' . $boxpart;
+        $lines = Wo_ReelOverlayTextLines(isset($it['text']) ? trim((string) $it['text']) : '');
+        if ($lines === array()) {
+            $lines = array('');
+        }
+        $n = count($lines);
+        $line_gap = (int) max($fs, round($fs * 1.25));
+        foreach ($lines as $li => $line) {
+            $safe_text = str_replace(
+                array('\\', "'", ':', '%'),
+                array('\\\\', "\\'", '\:', '\%'),
+                $line
+            );
+            $line_oy = (int) round($oy + ($li - ($n - 1) / 2) * $line_gap);
+            $yexpr = 'max(0\,min(h-text_h\,' . $line_oy . '-text_h/2))';
+            $line_box = ($li === 0) ? $boxpart : '';
+            $parts[] = 'drawtext=text=\'' . $safe_text . '\'' . $font_opt . ':fontcolor=' . $fontcolor . ':fontsize=' . $fs . ':x=\'' . $xexpr . '\':y=\'' . $yexpr . '\'' . $line_box;
+        }
     }
     return array_merge($empty_fc, array(
         'vf' => implode(',', $parts),
@@ -10084,12 +10493,13 @@ function Wo_PrepareReelFfmpegVideoFilter($overlay_text, $text_x, $text_y, $stage
 }
 
 /**
- * H.264 + contenedor MP4 compatibles con Reproductor de Windows / Movies & TV (overlay PNG puede dejar pixel format no 4:2:0).
+ * H.264 + contenedor MP4 compatibles con WhatsApp / WebView / Windows.
+ * Main + yuv420p evita High 4:4:4 Predictive (video negro, solo audio).
  *
  * @return string fragmento shell (con espacios)
  */
 function Wo_ReelFfmpegMp4CompatOpts() {
-    return ' -pix_fmt yuv420p -profile:v high -level 4.2 -movflags +faststart ';
+    return ' -pix_fmt yuv420p -profile:v main -level 4.0 -movflags +faststart ';
 }
 
 /**
@@ -10340,7 +10750,7 @@ function Wo_ParseReelTextOverlayItems($json_raw, $legacy_text, $legacy_x, $legac
                 }
                 $f = isset($row['f']) ? $row['f'] : (isset($row['font']) ? $row['font'] : 'sans');
                 $f = preg_replace('/[^a-z]/', '', strtolower(is_string($f) ? $f : 'sans'));
-                if (!in_array($f, array('sans', 'serif', 'mono', 'narrow', 'elegant', 'meme', 'direction'), true)) {
+                if (!in_array($f, array('sans', 'serif', 'mono', 'narrow', 'elegant', 'meme', 'direction', 'bebas', 'script', 'lobster', 'bangers', 'righteous', 'oswald', 'block'), true)) {
                     $f = 'sans';
                 }
                 $scale = 1.0;
@@ -10375,7 +10785,7 @@ function Wo_ParseReelTextOverlayItems($json_raw, $legacy_text, $legacy_x, $legac
                 } elseif (isset($row['b']) && (int) $row['b'] === 1) {
                     $box_mode = 1;
                 }
-                if ($f === 'direction' && function_exists('mb_strtoupper')) {
+                if (($f === 'direction' || $f === 'bebas') && function_exists('mb_strtoupper')) {
                     $t = mb_strtoupper($t, 'UTF-8');
                 }
                 $out[] = array(
@@ -10801,6 +11211,23 @@ function Wo_RenderReelPreview($data = array(), &$debug = array()) {
     }
     $debug['stage'] = 'ok';
     $debug['preview_exists'] = true;
+
+    // Marca de agua "Zuitch + usuario" para que también se vea al descargar el preview del reel.
+    $user_name = !empty($wo['user']['name']) ? (string) $wo['user']['name'] : '';
+    if ($user_name === '' && !empty($wo['user']['username'])) {
+        $user_name = (string) $wo['user']['username'];
+    }
+    if ($user_name !== '') {
+        $preview_rel_userwm = str_replace('.mp4', '_userwm.mp4', (string) $preview_rel);
+        $preview_full_userwm = $dir . '/' . $preview_rel_userwm;
+        $ok = Wo_ReelApplyUserWatermark($ffmpeg_b, $preview_full, $preview_full_userwm, $user_name);
+        if ($ok && is_file($preview_full_userwm)) {
+            @unlink($preview_full);
+            $preview_full = $preview_full_userwm;
+            $preview_rel  = $preview_rel_userwm;
+        }
+    }
+
     return $preview_rel;
 }
 
@@ -10992,7 +11419,24 @@ function FFMPEGUpload($data) {
             $video_file_full_path = $edited_video_full_path;
         }
     }
-    if ($wo['config']['watermark'] == 1) {
+    $reel_user_wm_applied = false;
+    if ($is_reel) {
+        $user_name = !empty($wo['user']['name']) ? (string) $wo['user']['name'] : '';
+        if ($user_name === '' && !empty($wo['user']['username'])) {
+            $user_name = (string) $wo['user']['username'];
+        }
+        if ($user_name !== '') {
+            $video_path_reel_userwm = $explode_video[0] . "_video_reel_userwm.mp4";
+            $video_output_full_path_reel_userwm = $dir . "/" . $video_path_reel_userwm;
+            $ok = Wo_ReelApplyUserWatermark($ffmpeg_b, $video_file_full_path, $video_output_full_path_reel_userwm, $user_name);
+            if ($ok && file_exists($video_output_full_path_reel_userwm)) {
+                @unlink($video_file_full_path);
+                $video_file_full_path = $video_output_full_path_reel_userwm;
+                $reel_user_wm_applied = true;
+            }
+        }
+    }
+    if ($wo['config']['watermark'] == 1 && (!$is_reel || !$reel_user_wm_applied)) {
 
         $water = dirname(dirname(__DIR__))."/themes/{$wo['config']['theme']}/img/icon.png";
         $shell     = shell_exec("{$ffmpeg_b} -i {$video_file_full_path} -i {$water} -filter_complex \"[1]geq=r='r(X,Y)':a='0.5*alpha(X,Y)'[a];[0][a]overlay=(W-w)/2:(H-h)/2\" $video_output_full_path_water");
@@ -11001,7 +11445,8 @@ function FFMPEGUpload($data) {
     }
 
 
-    $shell                         = shell_exec("$ffmpeg_b -y -i $video_file_full_path -vcodec libx264 -preset " . $wo['config']['convert_speed'] . " -filter:v scale=426:-2 -crf 26 $video_output_full_path_240 2>&1");
+    $mp4_compat = Wo_ReelFfmpegMp4CompatOpts();
+    $shell                         = shell_exec("$ffmpeg_b -y -i $video_file_full_path -vcodec libx264 -preset " . $wo['config']['convert_speed'] . " -filter:v scale=426:-2 -crf 26" . $mp4_compat . "$video_output_full_path_240 2>&1");
     $data['post_data']['postFile'] = $video_path_240;
     $data['id']                    = Wo_RegisterPost($data['post_data']);
     if (file_exists($video_output_full_path_240)) {
@@ -11047,7 +11492,7 @@ function FFMPEGUpload($data) {
         ));
     }
     if ($resolution >= 640 || $resolution == 0) {
-        $shell = shell_exec("$ffmpeg_b -y -i $video_file_full_path -vcodec libx264 -preset " . $wo['config']['convert_speed'] . " -filter:v scale=640:-2 -crf 26 $video_output_full_path_360 2>&1");
+        $shell = shell_exec("$ffmpeg_b -y -i $video_file_full_path -vcodec libx264 -preset " . $wo['config']['convert_speed'] . " -filter:v scale=640:-2 -crf 26" . $mp4_compat . "$video_output_full_path_360 2>&1");
         if (file_exists($video_output_full_path_360)) {
             if ($wo['config']['amazone_s3'] == 1 || $wo['config']['wasabi_storage'] == 1 || $wo['config']['ftp_upload'] == 1 || $wo['config']['spaces'] == 1 || $wo['config']['cloud_upload'] == 1 || $wo['config']['backblaze_storage'] == 1) {
                 $upload_s3 = Wo_UploadToS3($video_path_360);
@@ -11058,7 +11503,7 @@ function FFMPEGUpload($data) {
         }
     }
     if ($resolution >= 854 || $resolution == 0) {
-        $shell = shell_exec("$ffmpeg_b -y -i $video_file_full_path -vcodec libx264 -preset " . $wo['config']['convert_speed'] . " -filter:v scale=854:-2 -crf 26 $video_output_full_path_480 2>&1");
+        $shell = shell_exec("$ffmpeg_b -y -i $video_file_full_path -vcodec libx264 -preset " . $wo['config']['convert_speed'] . " -filter:v scale=854:-2 -crf 26" . $mp4_compat . "$video_output_full_path_480 2>&1");
         if (file_exists($video_output_full_path_480)) {
             if ($wo['config']['amazone_s3'] == 1 || $wo['config']['wasabi_storage'] == 1 || $wo['config']['ftp_upload'] == 1 || $wo['config']['spaces'] == 1 || $wo['config']['cloud_upload'] == 1 || $wo['config']['backblaze_storage'] == 1) {
                 $upload_s3 = Wo_UploadToS3($video_path_480);
@@ -11069,7 +11514,7 @@ function FFMPEGUpload($data) {
         }
     }
     if ($resolution >= 1280 || $resolution == 0) {
-        $shell = shell_exec("$ffmpeg_b -y -i $video_file_full_path -vcodec libx264 -preset " . $wo['config']['convert_speed'] . " -filter:v scale=1280:-2 -crf 26 $video_output_full_path_720 2>&1");
+        $shell = shell_exec("$ffmpeg_b -y -i $video_file_full_path -vcodec libx264 -preset " . $wo['config']['convert_speed'] . " -filter:v scale=1280:-2 -crf 26" . $mp4_compat . "$video_output_full_path_720 2>&1");
         if (file_exists($video_output_full_path_720)) {
             if ($wo['config']['amazone_s3'] == 1 || $wo['config']['wasabi_storage'] == 1 || $wo['config']['ftp_upload'] == 1 || $wo['config']['spaces'] == 1 || $wo['config']['cloud_upload'] == 1 || $wo['config']['backblaze_storage'] == 1) {
                 $upload_s3 = Wo_UploadToS3($video_path_720);
@@ -11080,7 +11525,7 @@ function FFMPEGUpload($data) {
         }
     }
     if ($resolution >= 1920 || $resolution == 0) {
-        $shell = shell_exec("$ffmpeg_b -y -i $video_file_full_path -vcodec libx264 -preset " . $wo['config']['convert_speed'] . " -filter:v scale=1920:-2 -crf 26 $video_output_full_path_1080 2>&1");
+        $shell = shell_exec("$ffmpeg_b -y -i $video_file_full_path -vcodec libx264 -preset " . $wo['config']['convert_speed'] . " -filter:v scale=1920:-2 -crf 26" . $mp4_compat . "$video_output_full_path_1080 2>&1");
         if (file_exists($video_output_full_path_1080)) {
             if ($wo['config']['amazone_s3'] == 1 || $wo['config']['wasabi_storage'] == 1 || $wo['config']['ftp_upload'] == 1 || $wo['config']['spaces'] == 1 || $wo['config']['cloud_upload'] == 1 || $wo['config']['backblaze_storage'] == 1) {
                 $upload_s3 = Wo_UploadToS3($video_path_1080);
@@ -11091,7 +11536,7 @@ function FFMPEGUpload($data) {
         }
     }
     if ($resolution >= 2048 || $resolution == 0) {
-        $shell = shell_exec("$ffmpeg_b -y -i $video_file_full_path -vcodec libx264 -preset " . $wo['config']['convert_speed'] . " -filter:v scale=2048:-2 -crf 26 $video_output_full_path_2048 2>&1");
+        $shell = shell_exec("$ffmpeg_b -y -i $video_file_full_path -vcodec libx264 -preset " . $wo['config']['convert_speed'] . " -filter:v scale=2048:-2 -crf 26" . $mp4_compat . "$video_output_full_path_2048 2>&1");
         if (file_exists($video_output_full_path_2048)) {
             if ($wo['config']['amazone_s3'] == 1 || $wo['config']['wasabi_storage'] == 1 || $wo['config']['ftp_upload'] == 1 || $wo['config']['spaces'] == 1 || $wo['config']['cloud_upload'] == 1 || $wo['config']['backblaze_storage'] == 1) {
                 $upload_s3 = Wo_UploadToS3($video_path_2048);
@@ -11102,7 +11547,7 @@ function FFMPEGUpload($data) {
         }
     }
     if ($resolution >= 3840 || $resolution == 0) {
-        $shell = shell_exec("$ffmpeg_b -y -i $video_file_full_path -vcodec libx264 -preset " . $wo['config']['convert_speed'] . " -filter:v scale=3840:-2 -crf 26 $video_output_full_path_4096 2>&1");
+        $shell = shell_exec("$ffmpeg_b -y -i $video_file_full_path -vcodec libx264 -preset " . $wo['config']['convert_speed'] . " -filter:v scale=3840:-2 -crf 26" . $mp4_compat . "$video_output_full_path_4096 2>&1");
         if (file_exists($video_output_full_path_4096)) {
             if ($wo['config']['amazone_s3'] == 1 || $wo['config']['wasabi_storage'] == 1 || $wo['config']['ftp_upload'] == 1 || $wo['config']['spaces'] == 1 || $wo['config']['cloud_upload'] == 1 || $wo['config']['backblaze_storage'] == 1) {
                 $upload_s3 = Wo_UploadToS3($video_path_4096);

@@ -1,7 +1,17 @@
+<?php
+      $og_image = '';
+      if (!empty($wo['story']['postFileThumb'])) {
+          $og_image = Wo_GetMedia($wo['story']['postFileThumb']);
+      } elseif (!empty($wo['story']['publisher']['avatar'])) {
+          $og_image = $wo['story']['publisher']['avatar'];
+      } elseif (!empty($wo['config']['theme_url'])) {
+          $og_image = $wo['config']['theme_url'] . '/img/og.jpg';
+      }
+?>
 <meta property="og:title" content="<?php echo $wo['title'];?>" />
       <meta property="og:type" content="article" />
-      <meta property="og:image" content="<?php echo Wo_GetMedia($wo['story']['postFile'])?>" />
+      <meta property="og:image" content="<?php echo $og_image; ?>" />
       <meta property="og:description" content="<?php echo $wo['description'];?>" />    
       <meta name="twitter:title" content="<?php echo $wo['title'];?>" />
       <meta name="twitter:description" content="<?php echo $wo['description'];?>" />
-      <meta name="twitter:image" content="<?php echo Wo_GetMedia($wo['story']['postFile'])?>" />
+      <meta name="twitter:image" content="<?php echo $og_image; ?>" />
