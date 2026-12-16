@@ -1,0 +1,11 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      { "appID": "24W62545MM.com.zuitch.app", "paths": [] }
+    ]
+  },
+  "webcredentials": {
+    "apps": [ "24W62545MM.com.zuitch.app" ]
+  }
+}

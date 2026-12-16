@@ -1,0 +1,4 @@
+<Files "apple-app-site-association">
+    ForceType application/json
+    Header set Cache-Control "public, max-age=3600"
+</Files>
