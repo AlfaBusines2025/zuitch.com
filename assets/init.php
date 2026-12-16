@@ -66,8 +66,19 @@ if (!function_exists('Wo_UserIdFromAccessToken')) {
     }
 }
 
+/* 0.5  Peticiones del API nativo (/api/..., api-v2.php): el endpoint valida el
+        access_token por su cuenta (api-v2.php). Crear aquí una sesión web por cada
+        petición hacía un DELETE + INSERT en Wo_AppsSessions en cada llamada (la tabla
+        llegó a >570k filas) y volvía lentísimo get_chats/search/agora. */
+$__zuitch_req_path = parse_url(isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '', PHP_URL_PATH);
+$__zuitch_req_path = is_string($__zuitch_req_path) ? strtolower($__zuitch_req_path) : '';
+$__zuitch_native_api = (
+    strpos($__zuitch_req_path, '/api/') === 0
+    || strpos($__zuitch_req_path, '/api-v2.php') === 0
+) && strpos($__zuitch_req_path, '/api/set-browser-cookie') !== 0;
+
 /* 1️⃣  Si aún NO hay sesión */
-if (empty($_SESSION['user_id'])) {
+if (empty($_SESSION['user_id']) && !$__zuitch_native_api) {
 
     /* 1.1  Buscar token: ?access_token=… o cookie */
     $mobile_token = '';
